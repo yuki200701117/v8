@@ -1,0 +1,1801 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Organic Particle Studio</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#09090b;font-family:'JetBrains Mono',monospace;color:#e4e4e7;font-size:11px;overflow:hidden;user-select:none}
+:root{
+  --bg:#09090b;--bg1:#111113;--bg2:#18181b;--bg3:#27272a;
+  --border:#2a2a2e;--border2:#3f3f46;
+  --txt:#e4e4e7;--txt2:#a1a1aa;--txt3:#71717a;
+  --blue:#3b82f6;--blue2:#1d4ed8;--blue-glow:rgba(59,130,246,.18);
+  --green:#22c55e;--red:#ef4444;--amber:#f59e0b;--purple:#a855f7;
+  --panel-w:256px;--tb-h:42px;--sb-h:24px;
+  --radius:6px;--radius-sm:4px;
+}
+
+/* ── RESET INPUTS ── */
+button,select,input{font-family:inherit;font-size:11px}
+button{height:28px;padding:0 10px;border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--bg2);color:var(--txt2);cursor:pointer;display:inline-flex;align-items:center;gap:4px;transition:all .12s;white-space:nowrap;flex-shrink:0}
+button:hover{background:var(--bg3);color:var(--txt);border-color:#52525b}
+button.active{background:var(--blue2);border-color:var(--blue);color:#93c5fd}
+button.active-green{background:#14532d;border-color:var(--green);color:#86efac}
+button.danger:hover{background:#450a0a;border-color:var(--red);color:#fca5a5}
+select{height:28px;padding:0 6px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg1);color:var(--txt2);cursor:pointer;outline:none}
+select:focus{border-color:var(--blue)}
+input[type=text],input[type=number]{height:28px;padding:0 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg1);color:var(--txt);outline:none}
+input[type=text]:focus,input[type=number]:focus{border-color:var(--blue)}
+input[type=range]{cursor:pointer;accent-color:var(--blue);height:3px;width:100%;border-radius:2px}
+input[type=color]{width:28px;height:28px;padding:2px;border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;background:var(--bg1)}
+.val{font-size:10px;font-weight:600;min-width:28px;text-align:right;color:#60a5fa;font-variant-numeric:tabular-nums}
+
+/* ── LAYOUT ── */
+#app{display:grid;grid-template-rows:var(--tb-h) 1fr var(--sb-h);height:100vh;overflow:hidden}
+#main{display:flex;overflow:hidden;position:relative}
+
+/* ── TOOLBAR ── */
+#toolbar{display:flex;align-items:center;gap:0;background:var(--bg1);border-bottom:1px solid var(--border);padding:0 8px;height:var(--tb-h);overflow-x:auto;overflow-y:hidden;flex-shrink:0}
+#toolbar::-webkit-scrollbar{height:0}
+.tb-group{display:flex;align-items:center;gap:3px;padding:0 8px;border-right:1px solid var(--border);height:100%}
+.tb-group:last-child{border-right:none}
+.tb-group-label{font-size:9px;font-weight:700;color:var(--txt3);letter-spacing:.12em;text-transform:uppercase;margin-right:2px}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:14px;color:var(--blue);letter-spacing:-.02em;padding-right:4px}
+
+/* ── TOOL BUTTONS (icon-style) ── */
+.tool-btn{width:32px;height:28px;padding:0;justify-content:center;font-size:14px;position:relative}
+.tool-btn[data-key]::after{content:attr(data-key);position:absolute;bottom:1px;right:3px;font-size:7px;color:var(--txt3);font-family:'JetBrains Mono',monospace}
+.tool-btn.active::after{color:#93c5fd}
+
+/* ── PANELS (left + right) ── */
+#panel-left{width:var(--panel-w);background:var(--bg1);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;transition:width .2s}
+#panel-left.collapsed{width:0;overflow:hidden}
+#panel-right{width:var(--panel-w);background:var(--bg1);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;transition:width .2s}
+#panel-right.collapsed{width:0;overflow:hidden}
+.panel-scroll{overflow-y:auto;flex:1}
+.panel-scroll::-webkit-scrollbar{width:3px}
+.panel-scroll::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ── SECTION (collapsible) ── */
+.sec{border-bottom:1px solid var(--border)}
+.sec-head{display:flex;align-items:center;gap:6px;padding:8px 10px 7px;cursor:pointer;font-size:10px;font-weight:700;color:var(--txt3);text-transform:uppercase;letter-spacing:.1em;transition:color .1s}
+.sec-head:hover{color:var(--txt2)}
+.sec-head .sec-icon{font-size:13px}
+.sec-head .sec-arrow{margin-left:auto;font-size:9px;color:var(--txt3);transition:transform .15s}
+.sec-head.open .sec-arrow{transform:rotate(180deg)}
+.sec-body{padding:6px 10px 10px;display:flex;flex-direction:column;gap:5px}
+.sec-body.hidden{display:none}
+
+/* ── ROW ── */
+.row{display:flex;align-items:center;gap:5px}
+.row label{color:var(--txt3);min-width:44px;font-size:10px;flex-shrink:0}
+.row.col{flex-direction:column;align-items:stretch;gap:3px}
+.row.col label{min-width:auto}
+.full{flex:1;min-width:0}
+
+/* ── CANVAS AREA ── */
+#canvas-wrap{flex:1;position:relative;overflow:hidden;background:#060608}
+#main-canvas{display:block;position:absolute}
+#sel-overlay,#burst-canvas{position:absolute;top:0;left:0;pointer-events:none;z-index:3}
+
+/* ── CANVAS SIZE INDICATOR ── */
+#canvas-badge{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);border:1px solid var(--border);border-radius:var(--radius-sm);padding:2px 8px;font-size:10px;color:var(--txt3);z-index:5;pointer-events:none;transition:opacity .5s}
+
+/* ── LAYER LIST ── */
+#layer-list{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);overflow-y:auto;max-height:200px}
+#layer-list::-webkit-scrollbar{width:3px}
+#layer-list::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.layer-item{display:flex;align-items:center;gap:5px;padding:5px 7px;border-bottom:1px solid var(--border);cursor:pointer;font-size:10px;transition:background .1s}
+.layer-item:last-child{border-bottom:none}
+.layer-item.active{background:rgba(59,130,246,.12)}
+.layer-item:hover:not(.active){background:var(--bg2)}
+.layer-thumb{width:32px;height:20px;border:1px solid var(--border);border-radius:2px;background:var(--bg2);flex-shrink:0}
+.layer-name{flex:1;color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.layer-vis{font-size:11px;opacity:.6;flex-shrink:0}
+.layer-count{font-size:9px;color:var(--txt3);flex-shrink:0;font-variant-numeric:tabular-nums}
+
+/* ── SPECTRUM ── */
+#audio-spectrum{display:flex;gap:1px;align-items:flex-end;height:48px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:3px;overflow:hidden}
+.abar{flex:1;min-width:2px;border-radius:1px 1px 0 0;transition:height .03s}
+
+/* ── MODE TABS (toolbar) ── */
+.mode-tab{height:28px;padding:0 10px;border-radius:var(--radius-sm);font-size:11px;font-weight:600}
+
+/* ── STATUS ── */
+#statusbar{background:var(--bg1);border-top:1px solid var(--border);display:flex;align-items:center;padding:0 10px;gap:14px;font-size:10px;color:var(--txt3);overflow:hidden}
+#statusbar span{white-space:nowrap}
+.stat-sep{width:1px;height:12px;background:var(--border);flex-shrink:0}
+.stat-val{color:var(--txt2)}
+#statusbar .hints{margin-left:auto;color:var(--border2)}
+
+/* ── MODAL ── */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;align-items:center;justify-content:center}
+.modal-bg.show{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:20px 22px;min-width:300px;max-width:440px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.modal h3{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;margin-bottom:14px;color:var(--txt)}
+.modal-row{display:flex;align-items:center;gap:8px;margin-bottom:9px;flex-wrap:wrap}
+.modal-row label{min-width:72px;color:var(--txt3);font-size:11px}
+.modal-actions{display:flex;gap:8px;margin-top:16px;justify-content:flex-end}
+.modal-actions .btn-primary{background:var(--blue2);border-color:var(--blue);color:#bfdbfe}
+.modal-actions .btn-primary:hover{background:var(--blue)}
+
+/* ── CANVAS SIZE MODAL ── */
+#canvassize-modal .size-presets{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+#canvassize-modal .preset-btn{font-size:10px;padding:0 8px;height:26px;border-radius:var(--radius-sm)}
+#canvassize-modal .preset-btn.active{background:var(--blue2);border-color:var(--blue);color:#bfdbfe}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ── REC ── */
+#rec-dot{display:none;width:7px;height:7px;border-radius:50%;background:var(--red);animation:blink .7s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.1}}
+
+/* ── BURST ── */
+@keyframes burst-fade{0%{opacity:.85}100%{opacity:0;transform:scale(2.2)}}
+.click-burst{position:absolute;width:56px;height:56px;border-radius:50%;pointer-events:none;animation:burst-fade .55s ease-out forwards;transform-origin:center}
+
+/* ── CANVAS PANNING ── */
+#canvas-wrap.panning{cursor:grab!important}
+#canvas-wrap.panning:active{cursor:grabbing!important}
+
+/* ── EYEDROP PREVIEW ── */
+#eye-preview{width:22px;height:22px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:#1a7fd4;flex-shrink:0}
+
+/* ── PANEL TOGGLE BUTTONS ── */
+.panel-toggle{position:absolute;top:50%;transform:translateY(-50%);z-index:10;width:16px;height:40px;background:var(--bg2);border:1px solid var(--border);border-radius:0;display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--txt3);cursor:pointer}
+.panel-toggle:hover{background:var(--bg3);color:var(--txt2)}
+#toggle-left{left:0;border-left:none;border-radius:0 var(--radius-sm) var(--radius-sm) 0}
+#toggle-right{right:0;border-right:none;border-radius:var(--radius-sm) 0 0 var(--radius-sm)}
+
+/* ── TAB BAR (left panel) ── */
+.panel-tabs{display:flex;border-bottom:1px solid var(--border);background:var(--bg)}
+.panel-tab{flex:1;height:32px;border:none;border-radius:0;background:transparent;border-bottom:2px solid transparent;color:var(--txt3);font-size:10px;font-weight:600;letter-spacing:.05em;transition:all .12s;padding:0}
+.panel-tab:hover{color:var(--txt2);background:var(--bg2)}
+.panel-tab.active{color:#93c5fd;border-bottom-color:var(--blue);background:transparent}
+
+/* ── COLOR SWATCHES ── */
+.color-grid{display:flex;gap:3px;flex-wrap:wrap}
+.color-grid input[type=color]{width:24px;height:24px}
+
+/* ── CANVAS ZOOM DISPLAY ── */
+#zoom-badge{position:absolute;bottom:10px;right:14px;background:rgba(0,0,0,.6);border:1px solid var(--border);border-radius:var(--radius-sm);padding:2px 7px;font-size:10px;color:var(--txt3);z-index:5;pointer-events:none}
+
+/* ── BURST TOGGLE ── */
+.toggle-row{display:flex;align-items:center;gap:6px}
+.toggle-switch{position:relative;width:32px;height:18px;cursor:pointer}
+.toggle-switch input{opacity:0;width:0;height:0}
+.toggle-track{position:absolute;inset:0;background:var(--bg3);border-radius:9px;border:1px solid var(--border2);transition:background .15s}
+.toggle-switch input:checked+.toggle-track{background:var(--blue2);border-color:var(--blue)}
+.toggle-thumb{position:absolute;top:2px;left:2px;width:12px;height:12px;background:#fff;border-radius:50%;transition:left .15s;pointer-events:none}
+.toggle-switch input:checked~.toggle-thumb{left:16px}
+
+/* ── GIF PROGRESS ── */
+#gif-bar{height:5px;background:var(--bg3);border-radius:3px;margin:8px 0}
+#gif-fill{height:100%;width:0;background:var(--blue);border-radius:3px;transition:width .1s}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ══ TOOLBAR ══ -->
+<div id="toolbar">
+
+  <div class="tb-group">
+    <span class="logo">OPS</span>
+  </div>
+
+  <!-- MODE TABS -->
+  <div class="tb-group">
+    <span class="tb-group-label">模式</span>
+    <button class="mode-tab active" id="btn-mode-text" onclick="toggleLayerMode('text')" title="文字圖層 (TAB)">T</button>
+    <button class="mode-tab" id="btn-mode-draw" onclick="toggleLayerMode('draw')" title="繪圖圖層 (TAB)">✏</button>
+    <button class="mode-tab" id="btn-mode-image" onclick="toggleLayerMode('image')" title="圖片圖層 (TAB)">🖼</button>
+    <button class="mode-tab active-green" id="btn-mode-audio" onclick="toggleGlobalModule('audio')" title="音樂模組">♫</button>
+  </div>
+
+  <!-- TOOLS -->
+  <div class="tb-group">
+    <span class="tb-group-label">工具</span>
+    <button class="tool-btn active" id="tool-brush" onclick="setTool('brush')" title="筆刷 (B)" data-key="B">🖌</button>
+    <button class="tool-btn" id="tool-eraser" onclick="setTool('eraser')" title="橡皮 (E)" data-key="E">⭕</button>
+    <button class="tool-btn" id="tool-select" onclick="setTool('select')" title="框選 (S)" data-key="S">▣</button>
+    <button class="tool-btn" id="tool-interact" onclick="setTool('interact')" title="互動 (V)" data-key="V">✦</button>
+    <button class="tool-btn" id="tool-blend" onclick="setTool('blend')" title="混色 (M)" data-key="M">🌈</button>
+    <button class="tool-btn" id="tool-eyedrop" onclick="setTool('eyedrop')" title="吸取 (Ctrl+A)" data-key="">◈</button>
+    <div id="eye-preview"></div>
+  </div>
+
+  <!-- EDIT -->
+  <div class="tb-group">
+    <button onclick="undoAction()" title="復原 Ctrl+Z">↩</button>
+    <button onclick="redoAction()" title="重做 Ctrl+Y">↪</button>
+    <button onclick="clearLayer()" class="danger" title="清除圖層">🗑</button>
+  </div>
+
+  <!-- SELECTION OPS -->
+  <div class="tb-group">
+    <button onclick="scaleSelection(1.15)" title="放大選取">＋</button>
+    <button onclick="scaleSelection(0.87)" title="縮小選取">－</button>
+    <button onclick="rotateSelection(-15)" title="逆時針旋轉">↺</button>
+    <button onclick="rotateSelection(15)" title="順時針旋轉">↻</button>
+    <button onclick="deselectAll()" title="取消選取 Ctrl+D">✕ 取消</button>
+  </div>
+
+  <!-- CANVAS SIZE -->
+  <div class="tb-group">
+    <button onclick="showModal('canvassize-modal')" title="畫布尺寸">📐 畫布</button>
+    <span id="canvas-size-badge" style="font-size:10px;color:var(--txt3)">-</span>
+  </div>
+
+  <!-- PANELS -->
+  <div class="tb-group">
+    <button onclick="togglePanelLeft()" title="左側面板">◫</button>
+    <button onclick="togglePanelRight()" title="右側面板">◪</button>
+  </div>
+
+  <!-- SAVE / RECORD -->
+  <div class="tb-group">
+    <button onclick="showModal('save-modal')" title="儲存 Ctrl+S">💾</button>
+    <button onclick="toggleRecord()" id="btn-record">⏺</button>
+    <div id="rec-dot"></div>
+    <button onclick="exportGIF()">GIF</button>
+  </div>
+
+</div>
+
+<!-- ══ MAIN ══ -->
+<div id="main">
+
+<!-- ── LEFT PANEL ── -->
+<div id="panel-left">
+  <div class="panel-tabs">
+    <button class="panel-tab active" onclick="switchLeftTab('draw')" id="ltab-draw">繪圖</button>
+    <button class="panel-tab" onclick="switchLeftTab('layer')" id="ltab-layer">圖層</button>
+    <button class="panel-tab" onclick="switchLeftTab('audio')" id="ltab-audio">音樂</button>
+  </div>
+  <div class="panel-scroll">
+
+    <!-- ── DRAW TAB ── -->
+    <div id="ltab-draw-content">
+
+      <!-- TEXT -->
+      <div class="sec" id="sec-text">
+        <div class="sec-head open" onclick="toggleSec(this)">
+          <span class="sec-icon">T</span> 文字設定
+          <span class="sec-arrow">▾</span>
+        </div>
+        <div class="sec-body">
+          <div class="row">
+            <input type="text" id="txt" value="HELLO" class="full" placeholder="文字…"/>
+            <select id="tdir" style="width:56px"><option value="h">橫</option><option value="v">直</option></select>
+          </div>
+          <div class="row col">
+            <label>字體</label>
+            <select id="gfsel" class="full"></select>
+          </div>
+          <div class="row">
+            <input type="text" id="gfinp" placeholder="Google 字體名稱…" class="full"/>
+            <button onclick="loadGF()">載入</button>
+          </div>
+          <div id="gfbadges" style="display:flex;flex-wrap:wrap;gap:3px;min-height:0"></div>
+          <div class="row">
+            <label>密度</label>
+            <select id="tden" class="full">
+              <option value="gradient">左疏右密</option><option value="center">中心密</option>
+              <option value="edge">邊緣密</option><option value="random">隨機</option>
+            </select>
+          </div>
+          <div class="row">
+            <label>動畫</label>
+            <select id="tanim" class="full">
+              <option value="breathe">呼吸</option><option value="wave">波浪</option>
+              <option value="pulse">脈衝</option><option value="drift">漂流</option>
+              <option value="spring">彈簧</option>
+            </select>
+          </div>
+          <div class="row"><label>大小</label><input type="range" id="ptsz" min="3" max="22" value="10" step="1" class="full"/><span class="val" id="ptsz-v">10</span></div>
+          <div class="row"><label>粒子數</label><input type="range" id="ptden" min="50" max="1500" value="500" step="10" class="full"/><span class="val" id="ptden-v">500</span></div>
+          <div class="row"><label>彈力</label><input type="range" id="spring-k" min="1" max="20" value="5" step="1" class="full"/><span class="val" id="spring-k-v">5</span></div>
+          <div class="row"><label>摩擦</label><input type="range" id="damping" min="70" max="99" value="88" step="1" class="full"/><span class="val" id="damping-v">88</span></div>
+        </div>
+      </div>
+
+      <!-- BRUSH -->
+      <div class="sec" id="sec-brush">
+        <div class="sec-head open" onclick="toggleSec(this)">
+          <span class="sec-icon">🖌</span> 筆刷設定
+          <span class="sec-arrow">▾</span>
+        </div>
+        <div class="sec-body">
+          <div class="row"><label>半徑</label><input type="range" id="brsz" min="2" max="120" value="24" step="1" class="full"/><span class="val" id="brsz-v">24</span></div>
+          <div class="row"><label>落點</label><input type="range" id="brdn" min="1" max="60" value="14" step="1" class="full"/><span class="val" id="brdn-v">14</span></div>
+          <div class="row"><label>粒子大小</label><input type="range" id="drpsz" min="1" max="22" value="6" step="1" class="full"/><span class="val" id="drpsz-v">6</span></div>
+          <div class="row"><label>橡皮</label><input type="range" id="erasersz" min="5" max="200" value="40" step="1" class="full"/><span class="val" id="erasersz-v">40</span></div>
+          <div class="row"><label>混色強度</label><input type="range" id="blend-amt" min="1" max="30" value="8" step="1" class="full"/><span class="val" id="blend-amt-v">8</span></div>
+        </div>
+      </div>
+
+      <!-- IMAGE -->
+      <div class="sec" id="sec-image">
+        <div class="sec-head" onclick="toggleSec(this)">
+          <span class="sec-icon">🖼</span> 圖片設定
+          <span class="sec-arrow">▾</span>
+        </div>
+        <div class="sec-body hidden">
+          <div class="row">
+            <button onclick="document.getElementById('img-file').click()" class="full" style="justify-content:center">📁 選擇圖片</button>
+            <input type="file" id="img-file" accept="image/*" style="display:none" onchange="loadImage(this)"/>
+          </div>
+          <div class="row">
+            <label>渲染</label>
+            <select id="img-render-mode" class="full">
+              <option value="edge">輪廓</option><option value="detail">細節</option><option value="contour">等高線</option>
+            </select>
+          </div>
+          <div class="row"><label>粒子數</label><input type="range" id="img-pt-count" min="100" max="3000" value="800" step="50" class="full"/><span class="val" id="img-pt-count-v">800</span></div>
+          <div class="row"><label>粒子大小</label><input type="range" id="img-pt-size" min="1" max="14" value="3" step="1" class="full"/><span class="val" id="img-pt-size-v">3</span></div>
+          <div class="row">
+            <label>顏色</label>
+            <select id="img-color-src" class="full">
+              <option value="original">圖片原色</option><option value="random">隨機</option><option value="scheme">配色</option>
+            </select>
+          </div>
+          <div class="row"><label>邊緣閾值</label><input type="range" id="img-edge-thresh" min="5" max="100" value="30" step="1" class="full"/><span class="val" id="img-edge-thresh-v">30</span></div>
+          <button onclick="processImage()" style="width:100%;justify-content:center">⚡ 生成粒子</button>
+          <canvas id="img-preview" style="width:100%;height:64px;object-fit:contain;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);display:none;margin-top:2px"></canvas>
+        </div>
+      </div>
+
+      <!-- FX -->
+      <div class="sec">
+        <div class="sec-head" onclick="toggleSec(this)">
+          <span class="sec-icon">✨</span> 特效
+          <span class="sec-arrow">▾</span>
+        </div>
+        <div class="sec-body hidden">
+          <div class="row col">
+            <label>特效類型</label>
+            <select id="fxsel" class="full">
+              <option value="none">無</option><option value="glow">霓虹光暈</option>
+              <option value="blur">高斯模糊</option><option value="shadow">長投影</option>
+              <option value="outline">描邊</option><option value="chromatic">色差</option>
+            </select>
+          </div>
+          <div class="row"><label>特效色</label><input type="color" id="fxcol" value="#4488ff"/></div>
+          <div class="row"><label>強度</label><input type="range" id="fxamt" min="0" max="100" value="60" step="1" class="full"/><span class="val" id="fxamt-v">60</span></div>
+        </div>
+      </div>
+
+    </div><!-- /ltab-draw-content -->
+
+    <!-- ── LAYER TAB ── -->
+    <div id="ltab-layer-content" style="display:none">
+      <div class="sec">
+        <div class="sec-head open" onclick="toggleSec(this)">
+          <span class="sec-icon">📚</span> 圖層管理
+          <span class="sec-arrow">▾</span>
+        </div>
+        <div class="sec-body">
+          <div class="row" style="margin-bottom:3px">
+            <button onclick="addLayer()" class="full" style="justify-content:center">＋ 新增</button>
+            <button onclick="duplicateLayer()" title="複製">⧉</button>
+            <button onclick="deleteLayer()" class="danger" title="刪除">🗑</button>
+          </div>
+          <div id="layer-list"></div>
+          <div class="row" style="margin-top:6px">
+            <label>透明度</label>
+            <input type="range" id="layer-opacity" min="0" max="100" value="100" step="1" class="full" onchange="setLayerOpacity(this.value)"/>
+            <span class="val" id="layer-opacity-v">100%</span>
+          </div>
+          <div class="row col">
+            <label>混合模式</label>
+            <select id="layer-blend" class="full" onchange="setLayerBlend(this.value)">
+              <option value="source-over">正常</option><option value="multiply">色彩增值</option>
+              <option value="screen">濾色</option><option value="overlay">覆蓋</option>
+              <option value="difference">差異</option><option value="color-dodge">加亮</option>
+              <option value="hard-light">強光</option><option value="soft-light">柔光</option>
+              <option value="exclusion">排除</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── AUDIO TAB ── -->
+    <div id="ltab-audio-content" style="display:none">
+      <div class="sec">
+        <div class="sec-head open" onclick="toggleSec(this)">
+          <span class="sec-icon">🎵</span> 音樂模組
+          <span class="sec-arrow">▾</span>
+        </div>
+        <div class="sec-body">
+          <div class="row">
+            <button id="btn-mic" onclick="toggleMic()" class="full" style="justify-content:center">🎤 開啟麥克風</button>
+            <span id="mic-status" style="color:var(--txt3);font-size:10px">未連接</span>
+          </div>
+          <div class="row col">
+            <label>波動模式</label>
+            <select id="audio-mode" class="full">
+              <option value="explode">脈衝爆炸</option>
+              <option value="ripple">波紋擴散</option>
+              <option value="waveform">頻譜波形</option>
+              <option value="radial">放射震動</option>
+              <option value="size">大小震顫</option>
+              <option value="orbit">軌道旋轉</option>
+              <option value="color">顏色震動</option>
+            </select>
+          </div>
+          <!-- Explode toggle -->
+          <div class="toggle-row">
+            <label class="toggle-switch">
+              <input type="checkbox" id="explode-toggle" checked>
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+            <span style="color:var(--txt3);font-size:10px">啟用互動爆炸（右鍵）</span>
+          </div>
+          <div class="row"><label>靈敏度</label><input type="range" id="audio-sens" min="1" max="30" value="10" step="1" class="full"/><span class="val" id="audio-sens-v">10</span></div>
+          <div class="row"><label>閾值</label><input type="range" id="audio-thresh" min="0" max="80" value="15" step="1" class="full"/><span class="val" id="audio-thresh-v">15</span></div>
+          <div class="row col">
+            <label>頻帶</label>
+            <select id="audio-band" class="full">
+              <option value="all">全頻</option><option value="bass">低頻 Bass</option>
+              <option value="mid">中頻</option><option value="high">高頻</option>
+            </select>
+          </div>
+          <div class="row"><label>起伏</label><input type="range" id="audio-amp" min="1" max="50" value="18" step="1" class="full"/><span class="val" id="audio-amp-v">18</span></div>
+          <div id="audio-spectrum"></div>
+          <!-- Band meters -->
+          <div style="display:flex;gap:5px;margin-top:4px">
+            <div style="flex:1">
+              <div style="font-size:9px;color:var(--txt3);margin-bottom:2px">低頻</div>
+              <div style="height:4px;background:var(--bg3);border-radius:2px"><div id="bass-bar" style="height:100%;width:0%;background:#3b82f6;border-radius:2px;transition:width .05s"></div></div>
+            </div>
+            <div style="flex:1">
+              <div style="font-size:9px;color:var(--txt3);margin-bottom:2px">中頻</div>
+              <div style="height:4px;background:var(--bg3);border-radius:2px"><div id="mid-bar" style="height:100%;width:0%;background:#22c55e;border-radius:2px;transition:width .05s"></div></div>
+            </div>
+            <div style="flex:1">
+              <div style="font-size:9px;color:var(--txt3);margin-bottom:2px">高頻</div>
+              <div style="height:4px;background:var(--bg3);border-radius:2px"><div id="high-bar" style="height:100%;width:0%;background:#f59e0b;border-radius:2px;transition:width .05s"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /panel-scroll -->
+</div><!-- /panel-left -->
+
+<!-- ── CANVAS AREA ── -->
+<div id="canvas-wrap">
+  <div id="toggle-left" class="panel-toggle" onclick="togglePanelLeft()">◁</div>
+  <div id="toggle-right" class="panel-toggle" onclick="togglePanelRight()">▷</div>
+  <div id="canvas-badge"></div>
+  <div id="zoom-badge">100%</div>
+</div>
+
+<!-- ── RIGHT PANEL (color) ── -->
+<div id="panel-right">
+  <div style="padding:8px 0 0;text-align:center;font-size:9px;font-weight:700;color:var(--txt3);letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--border)">顏色 &amp; 外觀</div>
+  <div class="panel-scroll">
+
+    <!-- COLOR -->
+    <div class="sec">
+      <div class="sec-head open" onclick="toggleSec(this)">
+        <span class="sec-icon">🎨</span> 顏色設定
+        <span class="sec-arrow">▾</span>
+      </div>
+      <div class="sec-body">
+        <div class="row col">
+          <label>顏色模式</label>
+          <select id="cmode" class="full">
+            <option value="solid">單色</option><option value="multi">多色索引</option>
+            <option value="h-grad">水平漸層</option><option value="v-grad">垂直漸層</option>
+            <option value="radial">放射漸層</option><option value="diagonal">對角</option>
+            <option value="wave">波浪流動</option><option value="rainbow">彩虹</option>
+            <option value="thermal">熱力圖</option><option value="random-per">每粒隨機</option>
+          </select>
+        </div>
+        <div class="color-grid">
+          <input type="color" id="c0" value="#1a7fd4"/>
+          <input type="color" id="c1" value="#e040fb"/>
+          <input type="color" id="c2" value="#ff6b35"/>
+          <input type="color" id="c3" value="#00e5ff"/>
+          <input type="color" id="c4" value="#76ff03"/>
+          <input type="color" id="c5" value="#ff2266"/>
+          <input type="color" id="c6" value="#ffcc00"/>
+          <input type="color" id="c7" value="#aa44ff"/>
+        </div>
+        <div class="row"><label>色相</label><input type="range" id="hue" min="-180" max="180" value="0" step="1" class="full"/><span class="val" id="hue-v">0</span></div>
+        <div class="row"><label>飽和</label><input type="range" id="sat" min="-100" max="100" value="0" step="1" class="full"/><span class="val" id="sat-v">0</span></div>
+        <div class="row"><label>明度</label><input type="range" id="bri" min="-100" max="100" value="0" step="1" class="full"/><span class="val" id="bri-v">0</span></div>
+        <div class="row"><label>透明度</label><input type="range" id="global-alpha" min="10" max="255" value="220" step="1" class="full"/><span class="val" id="global-alpha-v">220</span></div>
+      </div>
+    </div>
+
+    <!-- CLICK BURST -->
+    <div class="sec">
+      <div class="sec-head open" onclick="toggleSec(this)">
+        <span class="sec-icon">💥</span> 點擊爆發
+        <span class="sec-arrow">▾</span>
+      </div>
+      <div class="sec-body">
+        <!-- Toggle -->
+        <div class="toggle-row">
+          <label class="toggle-switch">
+            <input type="checkbox" id="burst-enable" checked>
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+          <span style="color:var(--txt3);font-size:10px">啟用顏色爆發</span>
+        </div>
+        <div class="row">
+          <label>爆發色</label>
+          <input type="color" id="burst-color" value="#ff4488"/>
+        </div>
+        <div class="row col">
+          <label>爆發模式</label>
+          <select id="burst-mode" class="full">
+            <option value="radiate">放射</option>
+            <option value="random">隨機色</option>
+            <option value="hue-shift">色相爆破</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /panel-scroll -->
+</div><!-- /panel-right -->
+
+</div><!-- /main -->
+
+<!-- ── STATUS BAR ── -->
+<div id="statusbar">
+  <span id="stat-mode">文字</span>
+  <div class="stat-sep"></div>
+  <span id="stat-tool">筆刷</span>
+  <div class="stat-sep"></div>
+  <span>粒子 <span class="stat-val" id="stat-particles">0</span></span>
+  <span>圖層 <span class="stat-val" id="stat-layers">1</span></span>
+  <span>FPS <span class="stat-val" id="stat-fps">-</span></span>
+  <span id="stat-audio">音樂 <span class="stat-val">off</span></span>
+  <span id="stat-zoom" style="color:var(--txt3)">縮放 <span class="stat-val" id="stat-zoom-val">100%</span></span>
+  <div class="stat-sep"></div>
+  <span id="stat-xy" style="color:var(--txt3)">x:- y:-</span>
+  <span class="hints">B筆刷 E橡皮 S框選 V互動 TAB切換 Space拖動 Ctrl+A吸色 Ctrl+D取消選取 Ctrl+S儲存 Ctrl+滾輪縮放</span>
+</div>
+
+</div><!-- /app -->
+
+<!-- ══ MODALS ══ -->
+
+<!-- SAVE -->
+<div class="modal-bg" id="save-modal">
+  <div class="modal">
+    <h3>💾 存檔設定</h3>
+    <div class="modal-row">
+      <label>格式</label>
+      <button id="fmt-png" class="active" onclick="setFmt('png')">PNG</button>
+      <button id="fmt-svg" onclick="setFmt('svg')">SVG</button>
+      <button id="fmt-gif" onclick="setFmt('gif')">GIF</button>
+    </div>
+    <div class="modal-row">
+      <label>背景</label>
+      <button id="bg-white" onclick="setSaveBg('white')">白色</button>
+      <button id="bg-dark" class="active" onclick="setSaveBg('dark')">黑色</button>
+      <button id="bg-trans" onclick="setSaveBg('transparent')">透明</button>
+    </div>
+    <div class="modal-row"><label>DPI</label>
+      <select id="dpi-sel"><option value="72">72</option><option value="150">150</option><option value="300" selected>300</option></select>
+    </div>
+    <div class="modal-row" id="gif-rows">
+      <label>GIF幀</label><input type="number" id="gif-frames" value="60" min="10" max="300" style="width:52px"/>
+      <label>延遲ms</label><input type="number" id="gif-delay" value="50" min="10" max="500" style="width:52px"/>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-primary" onclick="doSave()">⬇ 下載</button>
+      <button onclick="closeModal('save-modal')">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- GIF PROGRESS -->
+<div class="modal-bg" id="gif-modal">
+  <div class="modal">
+    <h3>🎞 GIF 輸出中…</h3>
+    <div id="gif-bar"><div id="gif-fill"></div></div>
+    <div id="gif-progress-text" style="font-size:10px;color:var(--txt3);text-align:center">準備中…</div>
+  </div>
+</div>
+
+<!-- LAYER RENAME -->
+<div class="modal-bg" id="layer-modal">
+  <div class="modal">
+    <h3>✏ 重命名圖層</h3>
+    <div class="modal-row"><input type="text" id="layer-name-input" style="flex:1" placeholder="名稱…"/></div>
+    <div class="modal-actions">
+      <button class="btn-primary" onclick="confirmLayerRename()">確認</button>
+      <button onclick="closeModal('layer-modal')">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- CANVAS SIZE -->
+<div class="modal-bg" id="canvassize-modal">
+  <div class="modal" style="min-width:360px">
+    <h3>📐 畫布尺寸</h3>
+    <div id="canvassize-modal" class="size-presets" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px">
+      <button class="preset-btn" onclick="applyPreset(1920,1080,'px')">16:9 FHD</button>
+      <button class="preset-btn" onclick="applyPreset(2560,1440,'px')">16:9 QHD</button>
+      <button class="preset-btn" onclick="applyPreset(1080,1080,'px')">1:1</button>
+      <button class="preset-btn" onclick="applyPreset(794,1123,'px')">A4</button>
+      <button class="preset-btn" onclick="applyPreset(1123,1587,'px')">A3</button>
+      <button class="preset-btn" onclick="applyPreset(800,600,'px')">800×600</button>
+    </div>
+    <div class="modal-row">
+      <label>寬度</label>
+      <input type="number" id="cv-w" value="1200" min="100" max="6000" style="width:80px"/>
+      <label style="min-width:auto">高度</label>
+      <input type="number" id="cv-h" value="700" min="100" max="6000" style="width:80px"/>
+      <select id="cv-unit" style="width:64px">
+        <option value="px">px</option>
+        <option value="cm">cm</option>
+        <option value="mm">mm</option>
+      </select>
+    </div>
+    <div style="font-size:10px;color:var(--txt3);margin-bottom:8px">提示：大尺寸畫布可能影響性能</div>
+    <div class="modal-actions">
+      <button class="btn-primary" onclick="applyCanvasSize()">套用</button>
+      <button onclick="closeModal('canvassize-modal')">取消</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+<script>
+// ══════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════
+let myp5, fr=0, tool='brush';
+let mCX=0, mCY=0, isMouseDown=false;
+let loadedGFonts=[], fontCache={};
+let history=[], histIdx=-1;
+let selBox={active:false,sx:0,sy:0,ex:0,ey:0};
+let selParticles=[], selDrag={active:false,ox:0,oy:0};
+let saveFmtVal='png', saveBgVal='dark';
+let eyeColor=[26,127,212];
+let importedImage=null;
+
+// Canvas zoom/pan
+let canvasZoom=1, canvasPanX=0, canvasPanY=0;
+let isPanning=false, panStartX=0, panStartY=0, panStartPX=0, panStartPY=0;
+let spaceHeld=false, ctrlHeld=false;
+
+// Canvas logical size (user-defined)
+let logicalW=1200, logicalH=700;
+
+// Mode
+let activeLayerMode='text';
+let globalModules={audio:false};
+
+// Audio
+let audioCtx=null, analyser=null, micStream=null;
+let audioData=new Uint8Array(128);
+let audioLevel=0, audioBands={bass:0,mid:0,high:0};
+let micOn=false;
+let audioHistory=Array(16).fill(0);
+let audioSmooth=0, audioPeak=0, audioPeakDecay=0;
+let audioThresholdHit=false, audioThresholdCooldown=0;
+
+// Waveform capture buffer
+let waveformData=new Uint8Array(1024);
+
+// Recording
+let mediaRecorder=null, recChunks=[], isRecording=false;
+let gifFrames=[], gifCapturing=false, gifTargetFrames=60;
+
+// FPS
+let fpsLastTime=performance.now(), fpsFrames=0, fpsVal=0;
+
+// Burst & ripple
+let burstEvents=[], rippleEvents=[];
+
+// TBW/TBH
+let TBW=1, TBH=1;
+
+// Left panel tab
+let leftTab='draw';
+
+// ══════════════════════════════════════════════════════════
+// LAYERS
+// ══════════════════════════════════════════════════════════
+let layers=[{id:0,name:'文字 1',particles:[],opacity:1,blend:'source-over',visible:true,mode:'text'}];
+let activeLayerIdx=0, layerIdCounter=1;
+
+function getActiveLayer(){return layers[activeLayerIdx];}
+function addLayer(){
+  const mode=activeLayerMode;
+  layers.splice(activeLayerIdx+1,0,{id:layerIdCounter++,name:mode+' '+layerIdCounter,particles:[],opacity:1,blend:'source-over',visible:true,mode});
+  activeLayerIdx++;renderLayerList();
+}
+function duplicateLayer(){
+  const src=getActiveLayer();
+  const dup={...src,id:layerIdCounter++,name:src.name+' 複本',particles:src.particles.map(p=>({...p}))};
+  layers.splice(activeLayerIdx+1,0,dup);activeLayerIdx++;renderLayerList();
+}
+function deleteLayer(){
+  if(layers.length<=1){clearLayer();return;}
+  layers.splice(activeLayerIdx,1);activeLayerIdx=Math.min(activeLayerIdx,layers.length-1);renderLayerList();
+}
+function clearLayer(){pushHistory();getActiveLayer().particles=[];renderLayerList();}
+function setActiveLayer(idx){
+  activeLayerIdx=idx;
+  const L=getActiveLayer();
+  document.getElementById('layer-opacity').value=Math.round(L.opacity*100);
+  document.getElementById('layer-opacity-v').textContent=Math.round(L.opacity*100)+'%';
+  document.getElementById('layer-blend').value=L.blend;
+  renderLayerList();
+}
+function setLayerOpacity(v){getActiveLayer().opacity=v/100;document.getElementById('layer-opacity-v').textContent=v+'%';renderLayerList();}
+function setLayerBlend(v){getActiveLayer().blend=v;}
+function toggleLayerVisible(idx,e){e.stopPropagation();layers[idx].visible=!layers[idx].visible;renderLayerList();}
+function renameLayer(idx){activeLayerIdx=idx;document.getElementById('layer-name-input').value=layers[idx].name;showModal('layer-modal');}
+function confirmLayerRename(){layers[activeLayerIdx].name=document.getElementById('layer-name-input').value||layers[activeLayerIdx].name;closeModal('layer-modal');renderLayerList();}
+
+function renderLayerList(){
+  const el=document.getElementById('layer-list');el.innerHTML='';
+  for(let i=layers.length-1;i>=0;i--){
+    const L=layers[i];
+    const item=document.createElement('div');
+    item.className='layer-item'+(i===activeLayerIdx?' active':'');
+    item.onclick=()=>setActiveLayer(i);
+    item.innerHTML=`<span class="layer-vis" onclick="toggleLayerVisible(${i},event)">${L.visible?'👁':'○'}</span>
+      <canvas class="layer-thumb" id="lthumb-${L.id}"></canvas>
+      <span class="layer-name" ondblclick="renameLayer(${i})">${L.name}</span>
+      <span class="layer-count">${L.particles.length}</span>`;
+    el.appendChild(item);
+  }
+  const tot=layers.reduce((s,l)=>s+l.particles.length,0);
+  document.getElementById('stat-particles').textContent=tot;
+  document.getElementById('stat-layers').textContent=layers.length;
+}
+
+// ══════════════════════════════════════════════════════════
+// MODES
+// ══════════════════════════════════════════════════════════
+function toggleLayerMode(m){
+  activeLayerMode=m;
+  ['text','draw','image'].forEach(x=>{
+    document.getElementById('btn-mode-'+x).classList.toggle('active',x===m);
+  });
+  document.getElementById('stat-mode').textContent={text:'文字',draw:'繪圖',image:'圖片'}[m];
+  if(m==='text'&&myp5){fontCache={};buildText(myp5);}
+  // Show relevant sections
+  document.getElementById('sec-text').style.display=(m==='text')?'':'none';
+  document.getElementById('sec-brush').style.display=(m==='draw')?'':'none';
+  document.getElementById('sec-image').style.display=(m==='image')?'':'none';
+}
+function toggleGlobalModule(m){
+  globalModules[m]=!globalModules[m];
+  document.getElementById('btn-mode-'+m).classList.toggle('active-green',globalModules[m]);
+  const av=document.getElementById('stat-audio');
+  if(av)av.innerHTML='音樂 <span class="stat-val">'+(globalModules.audio?'ON':'off')+'</span>';
+}
+
+// ══════════════════════════════════════════════════════════
+// LEFT PANEL TABS
+// ══════════════════════════════════════════════════════════
+function switchLeftTab(tab){
+  leftTab=tab;
+  ['draw','layer','audio'].forEach(t=>{
+    document.getElementById('ltab-'+t).classList.toggle('active',t===tab);
+    document.getElementById('ltab-'+t+'-content').style.display=(t===tab)?'':'none';
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+// PANEL TOGGLE
+// ══════════════════════════════════════════════════════════
+function togglePanelLeft(){
+  const p=document.getElementById('panel-left');
+  const btn=document.getElementById('toggle-left');
+  p.classList.toggle('collapsed');
+  btn.textContent=p.classList.contains('collapsed')?'▷':'◁';
+}
+function togglePanelRight(){
+  const p=document.getElementById('panel-right');
+  const btn=document.getElementById('toggle-right');
+  p.classList.toggle('collapsed');
+  btn.textContent=p.classList.contains('collapsed')?'◁':'▷';
+}
+
+// ══════════════════════════════════════════════════════════
+// SECTION COLLAPSE
+// ══════════════════════════════════════════════════════════
+function toggleSec(head){
+  head.classList.toggle('open');
+  head.nextElementSibling.classList.toggle('hidden');
+}
+
+// ══════════════════════════════════════════════════════════
+// MODAL
+// ══════════════════════════════════════════════════════════
+function showModal(id){document.getElementById(id).classList.add('show');}
+function closeModal(id){document.getElementById(id).classList.remove('show');}
+
+// ══════════════════════════════════════════════════════════
+// CANVAS SIZE
+// ══════════════════════════════════════════════════════════
+const PX_PER_CM=37.795, PX_PER_MM=3.7795;
+function applyPreset(w,h,unit){
+  document.getElementById('cv-w').value=w;
+  document.getElementById('cv-h').value=h;
+  document.getElementById('cv-unit').value=unit;
+}
+function applyCanvasSize(){
+  const unit=document.getElementById('cv-unit').value;
+  let w=parseInt(document.getElementById('cv-w').value)||1200;
+  let h=parseInt(document.getElementById('cv-h').value)||700;
+  if(unit==='cm'){w=Math.round(w*PX_PER_CM);h=Math.round(h*PX_PER_CM);}
+  else if(unit==='mm'){w=Math.round(w*PX_PER_MM);h=Math.round(h*PX_PER_MM);}
+  logicalW=Math.max(100,Math.min(6000,w));
+  logicalH=Math.max(100,Math.min(6000,h));
+  closeModal('canvassize-modal');
+  resizeToLogical();
+  updateCanvasBadge();
+}
+function resizeToLogical(){
+  if(!myp5)return;
+  myp5.resizeCanvas(logicalW,logicalH);
+  TBW=logicalW;TBH=logicalH;
+  fontCache={};
+  if(activeLayerMode==='text')buildText(myp5);
+  fitCanvasInView();
+}
+function fitCanvasInView(){
+  const wrap=document.getElementById('canvas-wrap');
+  const vw=wrap.clientWidth||800, vh=wrap.clientHeight||600;
+  const scaleX=vw/logicalW, scaleY=vh/logicalH;
+  canvasZoom=Math.min(scaleX,scaleY)*.9;
+  canvasPanX=(vw-logicalW*canvasZoom)/2;
+  canvasPanY=(vh-logicalH*canvasZoom)/2;
+  applyCanvasTransform();
+}
+function applyCanvasTransform(){
+  if(!myp5||!myp5.canvas)return;
+  myp5.canvas.style.transformOrigin='0 0';
+  myp5.canvas.style.transform=`translate(${canvasPanX}px,${canvasPanY}px) scale(${canvasZoom})`;
+  // sel overlay & burst canvas also
+  const ov=document.getElementById('sel-overlay');
+  const bc=document.getElementById('burst-canvas');
+  if(ov){ov.style.transformOrigin='0 0';ov.style.transform=myp5.canvas.style.transform;}
+  if(bc){bc.style.transformOrigin='0 0';bc.style.transform=myp5.canvas.style.transform;}
+  document.getElementById('zoom-badge').textContent=Math.round(canvasZoom*100)+'%';
+  document.getElementById('stat-zoom-val').textContent=Math.round(canvasZoom*100)+'%';
+}
+function updateCanvasBadge(){
+  const unit=document.getElementById('cv-unit')?.value||'px';
+  let w=logicalW,h=logicalH,u='px';
+  if(unit==='cm'){w=(logicalW/PX_PER_CM).toFixed(1);h=(logicalH/PX_PER_CM).toFixed(1);u='cm';}
+  else if(unit==='mm'){w=(logicalW/PX_PER_MM).toFixed(0);h=(logicalH/PX_PER_MM).toFixed(0);u='mm';}
+  document.getElementById('canvas-size-badge').textContent=`${w}×${h} ${u}`;
+  document.getElementById('canvas-badge').textContent=`${logicalW}×${logicalH} px`;
+  // Fade out
+  const badge=document.getElementById('canvas-badge');
+  badge.style.opacity='1';
+  clearTimeout(badge._to);
+  badge._to=setTimeout(()=>badge.style.opacity='0',2000);
+}
+function screenToCanvas(sx,sy){
+  return{x:(sx-canvasPanX)/canvasZoom,y:(sy-canvasPanY)/canvasZoom};
+}
+
+// ══════════════════════════════════════════════════════════
+// HISTORY
+// ══════════════════════════════════════════════════════════
+function pushHistory(){
+  const snap=layers.map(L=>({id:L.id,p:JSON.stringify(L.particles.map(q=>({tx:q.tx,ty:q.ty,ox:q.ox,oy:q.oy,type:q.type,tsize:q.tsize,talpha:q.talpha,cr:q.cr,cg:q.cg,cb:q.cb})))}));
+  history=history.slice(0,histIdx+1);history.push(JSON.stringify(snap));
+  if(history.length>50)history.shift();histIdx=history.length-1;
+}
+function undoAction(){if(histIdx<=0)return;histIdx--;restoreHistory();}
+function redoAction(){if(histIdx>=history.length-1)return;histIdx++;restoreHistory();}
+function restoreHistory(){
+  if(!history[histIdx])return;
+  const snap=JSON.parse(history[histIdx]);
+  snap.forEach(s=>{
+    const L=layers.find(l=>l.id===s.id);if(!L)return;
+    const pts2=JSON.parse(s.p);
+    if(pts2.length===L.particles.length)pts2.forEach((d,i)=>Object.assign(L.particles[i],{tx:d.tx,ty:d.ty,ox:d.ox,oy:d.oy,tsize:d.tsize,talpha:d.talpha,cr:d.cr,cg:d.cg,cb:d.cb}));
+    else L.particles=pts2.map(d=>({...d,x:d.tx,y:d.ty,size:d.tsize*.5,alpha:0,speed:.04+Math.random()*.04,phaseOff:Math.random()*Math.PI*2,relX:d.tx,relY:d.ty,vx:0,vy:0,selected:false,springX:d.tx,springY:d.ty,svx:0,svy:0}));
+  });
+  renderLayerList();
+}
+
+// ══════════════════════════════════════════════════════════
+// COLOR UTILS
+// ══════════════════════════════════════════════════════════
+function h2rgb(h){return[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
+function rgb2hex(r,g,b){return'#'+[r,g,b].map(v=>('0'+Math.max(0,Math.min(255,Math.round(v))).toString(16)).slice(-2)).join('');}
+function hsl2rgb(h,s,l){let r,g,b;if(s===0){r=g=b=l;}else{const q=l<.5?l*(1+s):l+s-l*s,p=2*l-q;r=hqf(p,q,h+1/3);g=hqf(p,q,h);b=hqf(p,q,h-1/3);}return[r*255,g*255,b*255];}
+function rgb2hsl(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h,s,l=(mx+mn)/2;if(mx===mn){h=s=0;}else{const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);switch(mx){case r:h=(g-b)/d+(g<b?6:0);break;case g:h=(b-r)/d+2;break;case b:h=(r-g)/d+4;break;}h/=6;}return[h,s,l];}
+function hqf(p,q,t){if(t<0)t+=1;if(t>1)t-=1;if(t<1/6)return p+(q-p)*6*t;if(t<.5)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p;}
+function lp(a,b,t){return a+(b-a)*t;}
+function easeOutElastic(t){const c4=(2*Math.PI)/3;return t===0?0:t===1?1:Math.pow(2,-10*t)*Math.sin((t*10-0.75)*c4)+1;}
+function randHSL(){return hsl2rgb(Math.random(),0.7+Math.random()*.3,0.45+Math.random()*.25);}
+function applyHSB(r,g,b){
+  const hS=parseInt(document.getElementById('hue').value)/360;
+  const sS=parseInt(document.getElementById('sat').value)/100;
+  const bS=parseInt(document.getElementById('bri').value)/100;
+  if(hS===0&&sS===0&&bS===0)return[r,g,b];
+  let [h,s,l]=rgb2hsl(r,g,b);
+  h=(h+hS+1)%1;s=Math.max(0,Math.min(1,s+sS));l=Math.max(0,Math.min(1,l+bS*.5));
+  const res=hsl2rgb(h,s,l);return[Math.round(res[0]),Math.round(res[1]),Math.round(res[2])];
+}
+function lerpColors(stops,t){
+  t=Math.max(0,Math.min(1,t));
+  const seg=1/(stops.length-1),i=Math.min(Math.floor(t/seg),stops.length-2);
+  const lt=(t-i*seg)/seg,a=stops[i],b=stops[i+1];
+  return[Math.round(a[0]+(b[0]-a[0])*lt),Math.round(a[1]+(b[1]-a[1])*lt),Math.round(a[2]+(b[2]-a[2])*lt)];
+}
+function getStops(){return['c0','c1','c2','c3','c4','c5','c6','c7'].map(id=>h2rgb(document.getElementById(id).value));}
+function getPC(rx,ry,idx,total,particle){
+  if(particle&&particle.cr!==undefined&&particle.cr>=0)return applyHSB(particle.cr,particle.cg,particle.cb);
+  const m=document.getElementById('cmode').value,stops=getStops();
+  let rgb;
+  if(m==='solid')rgb=stops[0];
+  else if(m==='multi')rgb=lerpColors(stops,idx/Math.max(total-1,1));
+  else if(m==='h-grad')rgb=lerpColors(stops,rx/Math.max(TBW,1));
+  else if(m==='v-grad')rgb=lerpColors(stops,ry/Math.max(TBH,1));
+  else if(m==='radial'){const cx=TBW/2,cy=TBH/2;rgb=lerpColors(stops,Math.min(1,Math.sqrt((rx-cx)**2+(ry-cy)**2)/Math.max(cx,cy,1)));}
+  else if(m==='diagonal')rgb=lerpColors(stops,Math.min(1,(rx/Math.max(TBW,1)+ry/Math.max(TBH,1))/2));
+  else if(m==='wave'){const t=.5+.5*Math.sin(rx/Math.max(TBW,1)*Math.PI*4+fr*.025+ry/Math.max(TBH,1)*Math.PI*2);rgb=lerpColors(stops,Math.max(0,Math.min(1,t)));}
+  else if(m==='rainbow'){const hue=((rx/Math.max(TBW,1)*360+fr*1.5)%360)/360;const r=hsl2rgb(hue,.9,.58);rgb=[Math.round(r[0]),Math.round(r[1]),Math.round(r[2])];}
+  else if(m==='thermal'){const nt=rx/Math.max(TBW,1);const ts=[[0,0,80],[0,0,255],[0,200,255],[0,255,0],[255,255,0],[255,100,0],[255,0,0],[160,0,0]];const si=Math.min(Math.floor(nt*(ts.length-1)),ts.length-2);const sl=nt*(ts.length-1)-si;const A=ts[si],B=ts[si+1];rgb=[Math.round(A[0]+(B[0]-A[0])*sl),Math.round(A[1]+(B[1]-A[1])*sl),Math.round(A[2]+(B[2]-A[2])*sl)];}
+  else if(m==='random-per'){const h2=Math.random();const r=hsl2rgb(h2,.8,.55);rgb=[Math.round(r[0]),Math.round(r[1]),Math.round(r[2])];}
+  else rgb=stops[0];
+  return applyHSB(rgb[0],rgb[1],rgb[2]);
+}
+
+// ══════════════════════════════════════════════════════════
+// FONT
+// ══════════════════════════════════════════════════════════
+const SYS=['Arial','Helvetica','Georgia','Times New Roman','Courier New','Verdana','Impact','Tahoma','Garamond','Palatino Linotype','Trebuchet MS'];
+function populateSysFonts(){
+  const sel=document.getElementById('gfsel');sel.innerHTML='<option value="">— 選字體 —</option>';
+  SYS.forEach(f=>{const o=document.createElement('option');o.value='sys:'+f;o.textContent=f;sel.appendChild(o);});
+}
+function loadGF(){
+  const name=document.getElementById('gfinp').value.trim();if(!name||loadedGFonts.includes(name))return;
+  const link=document.createElement('link');link.rel='stylesheet';
+  link.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(name).replace(/%20/g,'+')+'&display=swap';
+  document.head.appendChild(link);loadedGFonts.push(name);
+  const o=document.createElement('option');o.value='gf:'+name;o.textContent=name;
+  document.getElementById('gfsel').appendChild(o);document.getElementById('gfsel').value='gf:'+name;
+  const b=document.createElement('span');b.style.cssText='font-size:9px;padding:1px 5px;border-radius:3px;background:var(--bg2);color:var(--txt3);border:1px solid var(--border)';b.textContent=name;
+  document.getElementById('gfbadges').appendChild(b);
+  document.getElementById('gfinp').value='';fontCache={};
+  setTimeout(()=>{if(myp5&&activeLayerMode==='text')buildText(myp5);},1000);
+}
+function getFontName(){const v=document.getElementById('gfsel').value;if(!v)return'Arial';if(v.startsWith('sys:'))return v.slice(4);if(v.startsWith('gf:'))return v.slice(3);return'Arial';}
+function sampleFont(p,text,fontName,count){
+  const key=fontName+'|'+text+'|'+count;if(fontCache[key])return fontCache[key];
+  const W=logicalW,H=logicalH;
+  const og=p.createGraphics(W,H);og.pixelDensity(1);og.background(0);og.fill(255);og.noStroke();
+  const fs=Math.min(H*.80,W/Math.max(text.length,.5)*.90);
+  og.textFont(fontName||'Arial');og.textSize(fs);og.textAlign(og.CENTER,og.CENTER);og.text(text,W/2,H/2);
+  og.loadPixels();const pts2=[];
+  const step=Math.max(2,Math.floor(Math.sqrt((W*H)/count/3)));
+  for(let y=0;y<H;y+=step)for(let x=0;x<W;x+=step){
+    const i=(y*W+x)*4;if(og.pixels[i]>55)pts2.push({tx:x+Math.random()*step*.5-step*.25,ty:y+Math.random()*step*.5-step*.25});
+  }
+  og.remove();fontCache[key]=pts2;return pts2;
+}
+
+// ══════════════════════════════════════════════════════════
+// BUILD TEXT
+// ══════════════════════════════════════════════════════════
+function buildText(p){
+  const txt=(document.getElementById('txt').value||' ').toUpperCase().slice(0,10);
+  const count=parseInt(document.getElementById('ptden').value);
+  const fn=getFontName();const pts2=sampleFont(p,txt,fn,count);
+  TBW=logicalW;TBH=logicalH;
+  const L=getActiveLayer();L.particles=[];
+  const step=Math.max(1,Math.floor(pts2.length/count));
+  const types=['dot_sm','circle_solid','square_solid','circle_hollow','diamond','ring_sq','big_circle','sq_circle_hole','big_block','cross'];
+  const ga=parseInt(document.getElementById('global-alpha').value);
+  for(let i=0;i<pts2.length;i+=step){
+    const pt=pts2[i],rnd=Math.random(),sz=parseInt(document.getElementById('ptsz').value);
+    L.particles.push({x:Math.random()*logicalW,y:Math.random()*logicalH,tx:pt.tx,ty:pt.ty,ox:pt.tx,oy:pt.ty,
+      type:types[Math.floor(rnd*types.length)],size:2,tsize:sz*(.6+rnd*.9),alpha:0,talpha:ga,
+      speed:.035+Math.random()*.05,phaseOff:Math.random()*Math.PI*2,relX:pt.tx,relY:pt.ty,vx:0,vy:0,selected:false,cr:-1,cg:-1,cb:-1,
+      springX:pt.tx,springY:pt.ty,svx:0,svy:0});
+  }
+  pushHistory();fr=0;renderLayerList();
+}
+
+// ══════════════════════════════════════════════════════════
+// IMAGE PROCESSING
+// ══════════════════════════════════════════════════════════
+function loadImage(input){
+  const file=input.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{const img=new Image();img.onload=()=>{importedImage=img;const prev=document.getElementById('img-preview');prev.style.display='block';prev.width=img.width;prev.height=img.height;prev.getContext('2d').drawImage(img,0,0);};img.src=e.target.result;};
+  reader.readAsDataURL(file);
+}
+function processImage(){
+  if(!importedImage||!myp5){alert('請先選擇圖片');return;}
+  const W=logicalW,H=logicalH;
+  const renderMode=document.getElementById('img-render-mode').value;
+  const count=parseInt(document.getElementById('img-pt-count').value);
+  const ptSize=parseInt(document.getElementById('img-pt-size').value);
+  const colorSrc=document.getElementById('img-color-src').value;
+  const edgeThresh=parseInt(document.getElementById('img-edge-thresh').value);
+  const oc=document.createElement('canvas');oc.width=W;oc.height=H;
+  const octx=oc.getContext('2d');
+  const scale=Math.min(W/importedImage.width,H/importedImage.height);
+  const dw=importedImage.width*scale,dh=importedImage.height*scale;
+  octx.fillStyle='#000';octx.fillRect(0,0,W,H);octx.drawImage(importedImage,(W-dw)/2,(H-dh)/2,dw,dh);
+  const imgData=octx.getImageData(0,0,W,H);const data=imgData.data;
+  const gray=new Float32Array(W*H);
+  for(let i=0;i<W*H;i++){const b4=i*4;gray[i]=data[b4]*.299+data[b4+1]*.587+data[b4+2]*.114;}
+  const edges=new Float32Array(W*H);let maxEdge=0;
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
+    const gx=-gray[(y-1)*W+(x-1)]-2*gray[y*W+(x-1)]-gray[(y+1)*W+(x-1)]+gray[(y-1)*W+(x+1)]+2*gray[y*W+(x+1)]+gray[(y+1)*W+(x+1)];
+    const gy=-gray[(y-1)*W+(x-1)]-2*gray[(y-1)*W+x]-gray[(y-1)*W+(x+1)]+gray[(y+1)*W+(x-1)]+2*gray[(y+1)*W+x]+gray[(y+1)*W+(x+1)];
+    const mag=Math.sqrt(gx*gx+gy*gy);edges[y*W+x]=mag;if(mag>maxEdge)maxEdge=mag;
+  }
+  const thresh=(edgeThresh/100)*maxEdge;
+  const candidates=[];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const idx4=(y*W+x)*4,e=edges[y*W+x];
+    let w=0;
+    if(renderMode==='edge'&&e>thresh)w=e/maxEdge;
+    else if(renderMode==='detail'){w=e>thresh?e/maxEdge*.7:(gray[y*W+x]/255)*.3;}
+    else w=e>thresh/3?e/maxEdge:0;
+    if(w>0)candidates.push({x,y,r:data[idx4],g:data[idx4+1],b:data[idx4+2],weight:w});
+  }
+  candidates.sort((a,b)=>b.weight-a.weight);
+  const selected=candidates.slice(0,Math.min(count,candidates.length));
+  const L=getActiveLayer();L.particles=[];TBW=W;TBH=H;
+  const types=['circle_hollow','cross','dot_sm','square_hollow','diamond'];
+  selected.forEach(pt=>{
+    let cr2=-1,cg2=-1,cb2=-1;
+    if(colorSrc==='original'){cr2=pt.r;cg2=pt.g;cb2=pt.b;}
+    else if(colorSrc==='random'){const c=randHSL();cr2=Math.round(c[0]);cg2=Math.round(c[1]);cb2=Math.round(c[2]);}
+    L.particles.push({x:pt.x+(Math.random()-.5)*20,y:pt.y+(Math.random()-.5)*20,tx:pt.x,ty:pt.y,ox:pt.x,oy:pt.y,
+      type:types[Math.floor(Math.random()*types.length)],size:.5,tsize:ptSize*(.5+Math.random()*.8),alpha:0,talpha:180+Math.floor(Math.random()*75),
+      speed:.04+Math.random()*.04,phaseOff:Math.random()*Math.PI*2,relX:pt.x,relY:pt.y,vx:0,vy:0,selected:false,
+      cr:cr2,cg:cg2,cb:cb2,springX:pt.x,springY:pt.y,svx:0,svy:0});
+  });
+  pushHistory();fr=0;renderLayerList();
+}
+
+// ══════════════════════════════════════════════════════════
+// BRUSH TOOLS
+// ══════════════════════════════════════════════════════════
+function addBrushParticles(p,cx,cy){
+  const br=parseInt(document.getElementById('brsz').value);
+  const bd=parseInt(document.getElementById('brdn').value);
+  const dps=parseInt(document.getElementById('drpsz').value);
+  const L=getActiveLayer();
+  const types=['circle_solid','dot_sm','square_solid','diamond','circle_hollow','ring_sq','big_circle'];
+  const ga=parseInt(document.getElementById('global-alpha').value);
+  for(let i=0;i<bd;i++){
+    const a=Math.random()*Math.PI*2,r=Math.pow(Math.random(),.5)*br;
+    const tx=cx+Math.cos(a)*r,ty=cy+Math.sin(a)*r;
+    if(tx<0||ty<0||tx>logicalW||ty>logicalH)continue;
+    const rnd=Math.random();
+    L.particles.push({x:tx,y:ty,tx,ty,ox:tx,oy:ty,type:types[Math.floor(rnd*types.length)],size:dps*.4,tsize:dps*(.5+rnd*.8),alpha:ga*.9,talpha:ga,speed:.05+Math.random()*.05,phaseOff:Math.random()*Math.PI*2,relX:tx,relY:ty,vx:0,vy:0,selected:false,cr:-1,cg:-1,cb:-1,springX:tx,springY:ty,svx:0,svy:0});
+  }
+}
+function blendBrush(p,cx,cy){
+  const bd=parseInt(document.getElementById('blend-amt').value);
+  const br=parseInt(document.getElementById('brsz').value);
+  const dps=parseInt(document.getElementById('drpsz').value);
+  const L=getActiveLayer();
+  for(let i=0;i<bd;i++){
+    const a=Math.random()*Math.PI*2,r=Math.pow(Math.random(),.5)*br;
+    const tx=cx+Math.cos(a)*r,ty=cy+Math.sin(a)*r;
+    if(tx<0||ty<0||tx>logicalW||ty>logicalH)continue;
+    const rgb=hsl2rgb(Math.random(),.85+Math.random()*.15,.45+Math.random()*.2);
+    const rnd=Math.random();
+    L.particles.push({x:cx,y:cy,tx,ty,ox:tx,oy:ty,type:'circle_solid',size:dps*.3,tsize:dps*(.4+rnd*.6),alpha:180,talpha:160+Math.round(rnd*80),speed:.04+rnd*.04,phaseOff:Math.random()*Math.PI*2,relX:tx,relY:ty,vx:0,vy:0,selected:false,cr:Math.round(rgb[0]),cg:Math.round(rgb[1]),cb:Math.round(rgb[2]),springX:tx,springY:ty,svx:0,svy:0});
+  }
+}
+function eraseAt(cx,cy){
+  const er=parseInt(document.getElementById('erasersz').value);const er2=er*er;
+  const L=getActiveLayer();L.particles=L.particles.filter(s=>{const dx=s.x-cx,dy=s.y-cy;return dx*dx+dy*dy>er2;});
+}
+function explodeAt(cx,cy){
+  if(!document.getElementById('explode-toggle').checked)return;
+  const r2=150,str=28;
+  layers.forEach(L=>{
+    for(const s of L.particles){
+      const dx=s.x-cx,dy=s.y-cy,dist=Math.sqrt(dx*dx+dy*dy);
+      if(dist<r2&&dist>.1){
+        const f=Math.pow(1-dist/r2,1.2)*str;
+        const nx=dx/dist,ny=dy/dist;
+        s.vx+=nx*f*(.7+Math.random()*.6);s.vy+=ny*f*(.7+Math.random()*.6);
+        s.tx+=nx*f*10;s.ty+=ny*f*10;
+      }
+    }
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+// COLOR BURST
+// ══════════════════════════════════════════════════════════
+function triggerColorBurst(cx,cy){
+  if(!document.getElementById('burst-enable').checked)return;
+  const mode=document.getElementById('burst-mode').value;
+  const bCol=h2rgb(document.getElementById('burst-color').value);
+  const radius=120;
+  layers.forEach(L=>{
+    L.particles.forEach(s=>{
+      const dx=s.tx-cx,dy=s.ty-cy,d=Math.sqrt(dx*dx+dy*dy);
+      if(d<radius){
+        const t=1-d/radius;
+        if(mode==='radiate'){
+          s.cr=Math.round(lp(s.cr<0?bCol[0]:s.cr,bCol[0],t*.8));
+          s.cg=Math.round(lp(s.cg<0?bCol[1]:s.cg,bCol[1],t*.8));
+          s.cb=Math.round(lp(s.cb<0?bCol[2]:s.cb,bCol[2],t*.8));
+        }else if(mode==='random'){
+          if(Math.random()<t*.7){const c=randHSL();s.cr=Math.round(c[0]);s.cg=Math.round(c[1]);s.cb=Math.round(c[2]);}
+        }else if(mode==='hue-shift'){
+          const baseR=s.cr>=0?s.cr:bCol[0],baseG=s.cg>=0?s.cg:bCol[1],baseB=s.cb>=0?s.cb:bCol[2];
+          let [h2,sat,lig]=rgb2hsl(baseR,baseG,baseB);
+          h2=(h2+t*.5)%1;const nc=hsl2rgb(h2,Math.min(1,sat+.2),Math.min(.85,lig+.1));
+          s.cr=Math.round(nc[0]);s.cg=Math.round(nc[1]);s.cb=Math.round(nc[2]);
+        }
+        const ang=Math.atan2(dy,dx)+Math.PI;
+        s.vx+=Math.cos(ang)*t*8;s.vy+=Math.sin(ang)*t*8;
+      }
+    });
+  });
+  burstEvents.push({x:cx,y:cy,t:0,maxT:40,col:bCol});
+}
+
+// ══════════════════════════════════════════════════════════
+// SELECTION
+// ══════════════════════════════════════════════════════════
+function getSelBounds(){const sp=getActiveLayer().particles.filter(p=>p.selected);if(!sp.length)return null;const xs=sp.map(p=>p.tx),ys=sp.map(p=>p.ty);return{minX:Math.min(...xs),minY:Math.min(...ys),maxX:Math.max(...xs),maxY:Math.max(...ys)};}
+function scaleSelection(f){const sp=getActiveLayer().particles.filter(p=>p.selected);if(!sp.length)return;const b=getSelBounds();if(!b)return;const cx=(b.minX+b.maxX)/2,cy=(b.minY+b.maxY)/2;sp.forEach(p=>{p.tx=cx+(p.tx-cx)*f;p.ty=cy+(p.ty-cy)*f;p.ox=p.tx;p.oy=p.ty;p.tsize=Math.max(1,p.tsize*f);});pushHistory();}
+function rotateSelection(deg){const sp=getActiveLayer().particles.filter(p=>p.selected);if(!sp.length)return;const b=getSelBounds();if(!b)return;const cx=(b.minX+b.maxX)/2,cy=(b.minY+b.maxY)/2;const rad=deg*Math.PI/180;sp.forEach(p=>{const dx=p.tx-cx,dy=p.ty-cy;p.tx=cx+dx*Math.cos(rad)-dy*Math.sin(rad);p.ty=cy+dx*Math.sin(rad)+dy*Math.cos(rad);p.ox=p.tx;p.oy=p.ty;});pushHistory();}
+function deselectAll(){selBox.active=false;selParticles=[];getActiveLayer().particles.forEach(pp=>pp.selected=false);updateSelOverlay();}
+function updateSelOverlay(){
+  const ov=document.getElementById('sel-overlay'),mc=document.getElementById('main-canvas');
+  if(!ov||!mc)return;ov.width=mc.width;ov.height=mc.height;
+  const ctx=ov.getContext('2d');ctx.clearRect(0,0,ov.width,ov.height);
+  if(!selBox.active)return;
+  const x=Math.min(selBox.sx,selBox.ex),y=Math.min(selBox.sy,selBox.ey);
+  const w=Math.abs(selBox.ex-selBox.sx),h=Math.abs(selBox.ey-selBox.sy);
+  if(w<2&&h<2)return;
+  // Animated dashed selection rectangle
+  ctx.save();
+  ctx.setLineDash([6,4]);ctx.strokeStyle='rgba(59,130,246,.95)';ctx.lineWidth=1.5;
+  ctx.strokeRect(x+.5,y+.5,w,h);
+  ctx.fillStyle='rgba(59,130,246,.05)';ctx.fillRect(x,y,w,h);
+  // Corner handles
+  [[x,y],[x+w,y],[x,y+h],[x+w,y+h]].forEach(([hx,hy])=>{
+    ctx.setLineDash([]);ctx.fillStyle='rgba(59,130,246,.9)';
+    ctx.fillRect(hx-4,hy-4,8,8);
+  });
+  // Size label
+  ctx.setLineDash([]);ctx.font='10px JetBrains Mono,monospace';ctx.fillStyle='rgba(59,130,246,.8)';
+  ctx.fillText(`${Math.round(w)}×${Math.round(h)}`,x+4,y-4);
+  ctx.restore();
+}
+
+// ══════════════════════════════════════════════════════════
+// AUDIO
+// ══════════════════════════════════════════════════════════
+function toggleMic(){micOn?stopMic():startMic();}
+async function startMic(){
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    micStream=stream;audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    const source=audioCtx.createMediaStreamSource(stream);
+    analyser=audioCtx.createAnalyser();analyser.fftSize=2048;
+    audioData=new Uint8Array(analyser.frequencyBinCount);
+    waveformData=new Uint8Array(analyser.fftSize);
+    source.connect(analyser);micOn=true;
+    document.getElementById('btn-mic').textContent='🎤 關閉麥克風';
+    document.getElementById('btn-mic').classList.add('active');
+    document.getElementById('mic-status').textContent='已連接';
+    document.getElementById('mic-status').style.color='#22c55e';
+    buildAudioSpectrum();
+  }catch(e){document.getElementById('mic-status').textContent='錯誤：'+e.message;}
+}
+function stopMic(){
+  if(micStream)micStream.getTracks().forEach(t=>t.stop());
+  if(audioCtx)audioCtx.close();
+  micStream=null;audioCtx=null;analyser=null;micOn=false;audioLevel=0;audioSmooth=0;
+  document.getElementById('btn-mic').textContent='🎤 開啟麥克風';
+  document.getElementById('btn-mic').classList.remove('active');
+  document.getElementById('mic-status').textContent='已關閉';
+  document.getElementById('mic-status').style.color='var(--txt3)';
+}
+function buildAudioSpectrum(){
+  const el=document.getElementById('audio-spectrum');el.innerHTML='';
+  for(let i=0;i<48;i++){const b=document.createElement('div');b.className='abar';b.style.height='2px';el.appendChild(b);}
+}
+function updateAudio(){
+  if(!analyser)return;
+  analyser.getByteFrequencyData(audioData);
+  analyser.getByteTimeDomainData(waveformData);
+  const len=audioData.length;
+  // Better band splitting: bass=20-250Hz, mid=250-4000Hz, high=4000-20000Hz
+  // With fftSize=2048, bin size = sampleRate/fftSize ≈ 43Hz
+  const bLen=Math.floor(len*.06);   // ~0-250Hz bass
+  const mLen=Math.floor(len*.25);   // 250-4000Hz mid
+  // high = rest
+  let bassSum=0,midSum=0,highSum=0;
+  for(let i=0;i<bLen;i++)bassSum+=audioData[i];
+  for(let i=bLen;i<bLen+mLen;i++)midSum+=audioData[i];
+  for(let i=bLen+mLen;i<len;i++)highSum+=audioData[i];
+  audioBands.bass=bassSum/bLen/255;
+  audioBands.mid=midSum/mLen/255;
+  audioBands.high=highSum/(len-bLen-mLen)/255;
+  let sum=0;for(let i=0;i<len;i++)sum+=audioData[i];
+  audioLevel=sum/len/255;
+  audioSmooth=lp(audioSmooth,audioLevel,.18);
+  if(audioLevel>audioPeakDecay)audioPeakDecay=audioLevel;else audioPeakDecay*=.97;
+  const thresh=parseInt(document.getElementById('audio-thresh').value)/100;
+  audioThresholdCooldown=Math.max(0,audioThresholdCooldown-1);
+  if(audioLevel>thresh&&audioLevel>audioSmooth*1.5&&audioThresholdCooldown===0){
+    audioThresholdHit=true;audioThresholdCooldown=12;
+    if(myp5)rippleEvents.push({x:logicalW/2,y:logicalH/2,t:0,maxT:60,strength:audioLevel});
+  }else audioThresholdHit=false;
+  // Update spectrum bars with full-spectrum display
+  const bars=document.getElementById('audio-spectrum').children;
+  const barCount=bars.length;
+  for(let i=0;i<barCount&&i<bars.length;i++){
+    // Use log-scale frequency mapping for better visual
+    const logIdx=Math.floor(Math.pow(i/barCount,1.5)*len);
+    const v=audioData[Math.min(logIdx,len-1)]/255;
+    const h=Math.max(2,Math.round(v*44));
+    bars[i].style.height=h+'px';
+    // Color by frequency: bass=blue, mid=green, high=amber
+    let hue,sat=90,lig=40+v*35;
+    if(i<barCount*.15)hue=220;
+    else if(i<barCount*.5)hue=160-i/barCount*80;
+    else hue=50-i/barCount*20;
+    bars[i].style.background=`hsl(${hue},${sat}%,${lig}%)`;
+  }
+  // Band meters
+  document.getElementById('bass-bar').style.width=Math.min(100,audioBands.bass*100*3)+'%';
+  document.getElementById('mid-bar').style.width=Math.min(100,audioBands.mid*100*3)+'%';
+  document.getElementById('high-bar').style.width=Math.min(100,audioBands.high*100*3)+'%';
+}
+function getAudioBandValue(){
+  const band=document.getElementById('audio-band').value;
+  if(band==='bass')return audioBands.bass;
+  if(band==='mid')return audioBands.mid;
+  if(band==='high')return audioBands.high;
+  return audioLevel;
+}
+
+// ══════════════════════════════════════════════════════════
+// DRAW SHAPE
+// ══════════════════════════════════════════════════════════
+function drawShape(p,type,px,py,sz,sw,cr,cg,cb,a){
+  p.push();p.translate(px,py);
+  switch(type){
+    case 'dot_xs':p.noStroke();p.fill(cr,cg,cb,a*.7);p.ellipse(0,0,sz*.45,sz*.45);break;
+    case 'dot_sm':p.noStroke();p.fill(cr,cg,cb,a);p.ellipse(0,0,sz*.75,sz*.75);break;
+    case 'circle_hollow':p.stroke(cr,cg,cb,a);p.strokeWeight(sw);p.noFill();p.ellipse(0,0,sz,sz);break;
+    case 'square_hollow':p.stroke(cr,cg,cb,a);p.strokeWeight(sw);p.noFill();p.rectMode(p.CENTER);p.rect(0,0,sz,sz,1);break;
+    case 'square_solid':p.noStroke();p.fill(cr,cg,cb,a);p.rectMode(p.CENTER);p.rect(0,0,sz,sz,1);break;
+    case 'circle_solid':p.noStroke();p.fill(cr,cg,cb,a);p.ellipse(0,0,sz,sz);break;
+    case 'big_circle':p.noStroke();p.fill(cr,cg,cb,a);p.ellipse(0,0,sz*1.15,sz*1.15);break;
+    case 'big_block':p.noStroke();p.fill(cr,cg,cb,a);p.rectMode(p.CENTER);p.rect(0,0,sz*1.15,sz*1.15,1.5);break;
+    case 'ring_sq':p.stroke(cr,cg,cb,a);p.strokeWeight(sw);p.noFill();p.ellipse(0,0,sz,sz);p.rectMode(p.CENTER);p.rect(0,0,sz*.42,sz*.42,.5);break;
+    case 'diamond':{const d2=sz*.5;p.noStroke();p.fill(cr,cg,cb,a);p.quad(0,-d2,d2,0,0,d2,-d2,0);break;}
+    case 'sq_circle_hole':p.noStroke();p.fill(cr,cg,cb,a);p.rectMode(p.CENTER);p.rect(0,0,sz,sz,1);{const hr=sz*.3;p.erase();p.ellipse(0,0,hr*2,hr*2);p.noErase();}break;
+    case 'cross':{const ar=sz*.48;p.stroke(cr,cg,cb,a*.9);p.strokeWeight(Math.max(.8,sw*.9));p.line(-ar,0,ar,0);p.line(0,-ar,0,ar);break;}
+    default:p.noStroke();p.fill(cr,cg,cb,a);p.ellipse(0,0,sz,sz);
+  }
+  p.pop();
+}
+
+// ══════════════════════════════════════════════════════════
+// EYEDROPPER
+// ══════════════════════════════════════════════════════════
+function pickColor(p,cx,cy){
+  p.loadPixels();const x=Math.round(cx),y=Math.round(cy);
+  if(x<0||y<0||x>=p.width||y>=p.height)return;
+  const idx=(y*p.width+x)*4;const r=p.pixels[idx],g=p.pixels[idx+1],b=p.pixels[idx+2];
+  eyeColor=[r,g,b];const h=rgb2hex(r,g,b);
+  document.getElementById('c0').value=h;document.getElementById('eye-preview').style.background=h;
+}
+
+// ══════════════════════════════════════════════════════════
+// RECORDING & GIF (same as original)
+// ══════════════════════════════════════════════════════════
+function toggleRecord(){isRecording?stopRecord():startRecord();}
+function startRecord(){
+  const canvas=document.getElementById('main-canvas');
+  if(!canvas.captureStream){alert('不支援 captureStream');return;}
+  recChunks=[];
+  const mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm';
+  mediaRecorder=new MediaRecorder(canvas.captureStream(30),{mimeType:mime});
+  mediaRecorder.ondataavailable=e=>{if(e.data.size>0)recChunks.push(e.data);};
+  mediaRecorder.onstop=()=>{const blob=new Blob(recChunks,{type:'video/webm'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='organic.webm';a.click();};
+  mediaRecorder.start(100);isRecording=true;
+  document.getElementById('btn-record').textContent='⏹';
+  document.getElementById('btn-record').classList.add('active');
+  document.getElementById('rec-dot').style.display='block';
+}
+function stopRecord(){
+  if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop();
+  isRecording=false;document.getElementById('btn-record').textContent='⏺';
+  document.getElementById('btn-record').classList.remove('active');
+  document.getElementById('rec-dot').style.display='none';
+}
+function exportGIF(){
+  const targetFrames=parseInt(document.getElementById('gif-frames').value);
+  const delayMs=parseInt(document.getElementById('gif-delay').value);
+  showModal('gif-modal');document.getElementById('gif-fill').style.width='0%';document.getElementById('gif-progress-text').textContent='擷取畫面…';
+  gifFrames=[];gifCapturing=true;gifTargetFrames=targetFrames;
+  let captured=0;
+  const captureInterval=setInterval(()=>{
+    if(captured>=targetFrames){clearInterval(captureInterval);gifCapturing=false;encodeGIF(gifFrames,myp5.width,myp5.height,delayMs);return;}
+    const fc=document.createElement('canvas');fc.width=myp5.width;fc.height=myp5.height;
+    fc.getContext('2d').drawImage(myp5.canvas,0,0);gifFrames.push(fc);
+    captured++;document.getElementById('gif-fill').style.width=Math.round(captured/targetFrames*50)+'%';
+    document.getElementById('gif-progress-text').textContent='擷取 '+captured+'/'+targetFrames;
+  },delayMs);
+}
+function encodeGIF(frames,W,H,delayMs){
+  function quantize(data){const seen=new Map();const palette=[];for(let i=0;i<data.length;i+=4){const r=data[i]>>2,g=data[i+1]>>2,b=data[i+2]>>2;const k=(r<<12)|(g<<6)|b;if(!seen.has(k)){seen.set(k,[data[i],data[i+1],data[i+2]]);if(palette.length<256)palette.push([data[i],data[i+1],data[i+2]]);}}while(palette.length<256)palette.push([0,0,0]);const pal=palette.slice(0,256);const indices=new Uint8Array(data.length/4);for(let i=0;i<data.length;i+=4){const r=data[i],g=data[i+1],b=data[i+2];let best=0,bestD=Infinity;for(let j=0;j<pal.length;j++){const dr=r-pal[j][0],dg=g-pal[j][1],db=b-pal[j][2];const d=dr*dr+dg*dg+db*db;if(d<bestD){bestD=d;best=j;}}indices[i/4]=best;}return{pal,indices};}
+  function encodeLZW(indices,minCode){const initSize=Math.max(2,minCode),clearCode=1<<initSize,eoi=clearCode+1;let codeSize=initSize+1,maxCode=1<<codeSize;const table=new Map();let buf=0,bits=0,partialOut=[];function writeBits(code){buf|=code<<bits;bits+=codeSize;while(bits>=8){partialOut.push(buf&255);buf>>=8;bits-=8;}}for(let i=0;i<=(1<<initSize);i++)table.set(String(i),[i]);writeBits(clearCode);let prefix=[indices[0]];for(let i=1;i<indices.length;i++){const k=[...prefix,indices[i]],ks=k.join(',');if(table.has(ks)){prefix=k;}else{writeBits(table.get(prefix.join(','))[0]);if(table.size<4094)table.set(ks,[table.size]);if(table.size>maxCode-1&&codeSize<12){codeSize++;maxCode<<=1;}prefix=[indices[i]];}}writeBits(table.get(prefix.join(','))[0]);writeBits(eoi);while(bits>0){partialOut.push(buf&255);buf>>=8;bits-=8;}const out=[];let pos=0;while(pos<partialOut.length){const chunk=Math.min(255,partialOut.length-pos);out.push(chunk);for(let i=0;i<chunk;i++)out.push(partialOut[pos++]);}out.push(0);return out;}
+  const chunks=[];const wb=v=>chunks.push(v&255);const ws=v=>{chunks.push(v&255);chunks.push((v>>8)&255);};const wstr=s=>{for(let i=0;i<s.length;i++)chunks.push(s.charCodeAt(i));};
+  wstr('GIF89a');ws(W);ws(H);chunks.push(0xF7,0,0);for(let i=0;i<256;i++){chunks.push(i,i,i);}
+  chunks.push(0x21,0xFF,0x0B);wstr('NETSCAPE2.0');chunks.push(3,1,0,0,0);
+  const total=frames.length;let encoded=0;
+  function encodeNext(){
+    if(encoded>=total){chunks.push(0x3B);const blob=new Blob([new Uint8Array(chunks)],{type:'image/gif'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='organic.gif';a.click();closeModal('gif-modal');gifFrames=[];return;}
+    const fc=frames[encoded];const ctx2=fc.getContext('2d');
+    const imgD=ctx2.getImageData(0,0,W,H);const{pal,indices}=quantize(imgD.data);
+    chunks.push(0x21,0xF9,0x04,0x04);ws(Math.round(delayMs/10));chunks.push(0,0);
+    chunks.push(0x2C);ws(0);ws(0);ws(W);ws(H);chunks.push(0x87);
+    for(let i=0;i<256;i++){const c=pal[i]||[0,0,0];chunks.push(c[0],c[1],c[2]);}
+    chunks.push(8);encodeLZW(indices,8).forEach(b=>chunks.push(b));
+    encoded++;document.getElementById('gif-fill').style.width=(50+Math.round(encoded/total*50))+'%';
+    document.getElementById('gif-progress-text').textContent='編碼 '+encoded+'/'+total;
+    setTimeout(encodeNext,0);
+  }
+  encodeNext();
+}
+
+// ══════════════════════════════════════════════════════════
+// SAVE
+// ══════════════════════════════════════════════════════════
+function setFmt(f){saveFmtVal=f;['png','svg','gif'].forEach(x=>document.getElementById('fmt-'+x).classList.toggle('active',x===f));}
+function setSaveBg(b){saveBgVal=b;['white','dark','trans'].forEach(x=>document.getElementById('bg-'+x).classList.toggle('active',x===b));}
+function doSave(){if(saveFmtVal==='svg')saveSVG(myp5.width,myp5.height);else if(saveFmtVal==='gif'){closeModal('save-modal');exportGIF();}else savePNG(myp5.width,myp5.height);closeModal('save-modal');}
+function savePNG(W,H){
+  const dpi=parseInt(document.getElementById('dpi-sel').value),scale=dpi/96;
+  const oc=document.createElement('canvas');oc.width=Math.round(W*scale);oc.height=Math.round(H*scale);
+  const ctx=oc.getContext('2d');
+  if(saveBgVal==='white'){ctx.fillStyle='#f0f0ec';ctx.fillRect(0,0,oc.width,oc.height);}
+  else if(saveBgVal==='dark'){ctx.fillStyle='#060608';ctx.fillRect(0,0,oc.width,oc.height);}
+  ctx.scale(scale,scale);
+  if(saveBgVal==='transparent'){
+    const tmp=document.createElement('canvas');tmp.width=W;tmp.height=H;
+    const tc=tmp.getContext('2d');tc.drawImage(myp5.canvas,0,0);
+    const id=tc.getImageData(0,0,W,H);const bg=[6,6,8];
+    for(let i=0;i<id.data.length;i+=4){if(Math.abs(id.data[i]-bg[0])<18&&Math.abs(id.data[i+1]-bg[1])<18&&Math.abs(id.data[i+2]-bg[2])<18)id.data[i+3]=0;}
+    tc.putImageData(id,0,0);ctx.drawImage(tmp,0,0);
+  }else ctx.drawImage(myp5.canvas,0,0);
+  const a=document.createElement('a');a.download='organic-'+dpi+'dpi.png';a.href=oc.toDataURL('image/png');a.click();
+}
+function saveSVG(W,H){
+  let svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+  if(saveBgVal==='dark')svg+=`<rect width="${W}" height="${H}" fill="#060608"/>`;
+  else if(saveBgVal==='white')svg+=`<rect width="${W}" height="${H}" fill="#f0f0ec"/>`;
+  layers.forEach((L)=>{
+    if(!L.visible)return;svg+=`<g opacity="${L.opacity}" style="mix-blend-mode:${L.blend}">`;
+    L.particles.forEach((s,idx)=>{
+      let [cr,cg,cb]=getPC(s.relX,s.relY,idx,L.particles.length,s);
+      const a=(Math.min(255,s.alpha)/255).toFixed(2);const fill=`rgba(${cr},${cg},${cb},${a})`;
+      const sz=s.tsize,x=s.tx,y=s.ty,sw2=Math.max(.8,sz*.13);
+      switch(s.type){
+        case 'circle_solid':case 'big_circle':case 'dot_sm':case 'dot_xs':svg+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(sz/2).toFixed(1)}" fill="${fill}"/>`;break;
+        case 'square_solid':case 'big_block':svg+=`<rect x="${(x-sz/2).toFixed(1)}" y="${(y-sz/2).toFixed(1)}" width="${sz.toFixed(1)}" height="${sz.toFixed(1)}" rx="1" fill="${fill}"/>`;break;
+        case 'circle_hollow':svg+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(sz/2).toFixed(1)}" fill="none" stroke="${fill}" stroke-width="${sw2.toFixed(1)}"/>`;break;
+        case 'diamond':{const d2=sz/2;svg+=`<polygon points="${x},${y-d2} ${x+d2},${y} ${x},${y+d2} ${x-d2},${y}" fill="${fill}"/>`;break;}
+        default:svg+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(sz/2).toFixed(1)}" fill="${fill}"/>`;
+      }
+    });
+    svg+='</g>';
+  });
+  svg+='</svg>';
+  const a=document.createElement('a');a.download='organic.svg';a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.click();
+}
+
+// ══════════════════════════════════════════════════════════
+// TOOL
+// ══════════════════════════════════════════════════════════
+function setTool(t){
+  tool=t;
+  ['brush','eraser','select','interact','blend','eyedrop'].forEach(id=>{
+    const el=document.getElementById('tool-'+id);if(el)el.classList.toggle('active',t===id);
+  });
+  const cm={brush:'crosshair',eraser:'none',select:'crosshair',interact:'grab',blend:'crosshair',eyedrop:'cell'};
+  const wrap=document.getElementById('canvas-wrap');
+  if(wrap)wrap.style.cursor=spaceHeld?'grab':(cm[t]||'default');
+  document.getElementById('stat-tool').textContent={brush:'筆刷',eraser:'橡皮擦',select:'框選',interact:'互動',blend:'混色',eyedrop:'吸取'}[t];
+}
+
+// ══════════════════════════════════════════════════════════
+// SLIDER BINDINGS
+// ══════════════════════════════════════════════════════════
+const sliders=[
+  ['ptsz','ptsz-v',()=>{fontCache={};if(myp5&&activeLayerMode==='text')buildText(myp5);}],
+  ['ptden','ptden-v',()=>{fontCache={};if(myp5&&activeLayerMode==='text')buildText(myp5);}],
+  ['brsz','brsz-v',null],['brdn','brdn-v',null],['drpsz','drpsz-v',null],
+  ['erasersz','erasersz-v',null],['blend-amt','blend-amt-v',null],
+  ['hue','hue-v',null],['sat','sat-v',null],['bri','bri-v',null],
+  ['global-alpha','global-alpha-v',null],['fxamt','fxamt-v',null],
+  ['audio-sens','audio-sens-v',null],['audio-thresh','audio-thresh-v',null],
+  ['audio-amp','audio-amp-v',null],
+  ['img-pt-count','img-pt-count-v',null],['img-pt-size','img-pt-size-v',null],
+  ['img-edge-thresh','img-edge-thresh-v',null],
+  ['spring-k','spring-k-v',null],['damping','damping-v',null]
+];
+sliders.forEach(([id,vid,cb])=>{const el=document.getElementById(id);if(!el)return;el.addEventListener('input',()=>{document.getElementById(vid).textContent=el.value;if(cb)cb();});});
+['txt','tdir','tden','gfsel'].forEach(id=>{const el=document.getElementById(id);if(!el)return;el.addEventListener('change',()=>{fontCache={};if(myp5&&activeLayerMode==='text')buildText(myp5);});});
+document.getElementById('txt').addEventListener('input',()=>{fontCache={};if(myp5&&activeLayerMode==='text')buildText(myp5);});
+
+// ══════════════════════════════════════════════════════════
+// KEYBOARD
+// ══════════════════════════════════════════════════════════
+document.addEventListener('keydown',e=>{
+  if(e.key===' '){e.preventDefault();spaceHeld=true;document.getElementById('canvas-wrap').style.cursor='grab';}
+  if(e.key==='Control'||e.key==='Meta')ctrlHeld=true;
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undoAction();}
+  if((e.ctrlKey||e.metaKey)&&(e.key==='y'||(e.shiftKey&&e.key==='z'))){e.preventDefault();redoAction();}
+  if((e.ctrlKey||e.metaKey)&&e.key==='d'){e.preventDefault();deselectAll();}
+  if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();showModal('save-modal');}
+  if(e.key==='Delete'||e.key==='Backspace'){
+    const sp=getActiveLayer().particles.filter(pp=>pp.selected);
+    if(sp.length){pushHistory();getActiveLayer().particles=getActiveLayer().particles.filter(pp=>!pp.selected);selParticles=[];renderLayerList();}
+  }
+  if(e.key==='Escape')deselectAll();
+  if(!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    if(e.key==='b')setTool('brush');
+    if(e.key==='e')setTool('eraser');
+    if(e.key==='s')setTool('select');
+    if(e.key==='v')setTool('interact');
+    if(e.key==='i')setTool('eyedrop');
+    if(e.key==='m')setTool('blend');
+    if(e.key==='Tab'){e.preventDefault();const modes=['text','draw','image'];const ci=modes.indexOf(activeLayerMode);toggleLayerMode(modes[(ci+1)%modes.length]);}
+  }
+  // Ctrl+A = eyedrop (吸色)
+  if((e.ctrlKey||e.metaKey)&&e.key==='a'){e.preventDefault();setTool('eyedrop');}
+});
+document.addEventListener('keyup',e=>{
+  if(e.key===' '){spaceHeld=false;setTool(tool);}
+  if(e.key==='Control'||e.key==='Meta')ctrlHeld=false;
+});
+
+// ══════════════════════════════════════════════════════════
+// P5 SKETCH
+// ══════════════════════════════════════════════════════════
+new p5(function(p){
+  myp5=p;
+
+  p.setup=function(){
+    const cv=p.createCanvas(logicalW,logicalH);cv.parent('canvas-wrap');
+    p.pixelDensity(1);
+    // Add overlays inside canvas-wrap
+    const wrap=document.getElementById('canvas-wrap');
+    const ov=document.createElement('canvas');ov.id='sel-overlay';ov.style.cssText='position:absolute;top:0;left:0;pointer-events:none;z-index:4';
+    wrap.appendChild(ov);
+    const bc=document.createElement('canvas');bc.id='burst-canvas';bc.style.cssText='position:absolute;top:0;left:0;pointer-events:none;z-index:3';
+    bc.width=logicalW;bc.height=logicalH;wrap.appendChild(bc);
+
+    populateSysFonts();renderLayerList();buildAudioSpectrum();
+    setTimeout(()=>buildText(p),120);
+
+    // Canvas wrap events (not p5 canvas directly, for zoom/pan)
+    wrap.addEventListener('mousedown',onDown);
+    wrap.addEventListener('mousemove',onMove);
+    wrap.addEventListener('mouseup',onUp);
+    wrap.addEventListener('mouseleave',()=>{isMouseDown=false;isPanning=false;wrap.classList.remove('panning');});
+    wrap.addEventListener('contextmenu',e=>e.preventDefault());
+    wrap.addEventListener('wheel',e=>{
+      e.preventDefault();
+      if(ctrlHeld||spaceHeld){
+        // Zoom canvas
+        const rect=wrap.getBoundingClientRect();
+        const mx=e.clientX-rect.left,my=e.clientY-rect.top;
+        const zoomFactor=e.deltaY<0?1.12:.88;
+        const newZoom=Math.max(.05,Math.min(8,canvasZoom*zoomFactor));
+        // Zoom toward mouse position
+        canvasPanX=mx-(mx-canvasPanX)*(newZoom/canvasZoom);
+        canvasPanY=my-(my-canvasPanY)*(newZoom/canvasZoom);
+        canvasZoom=newZoom;
+        applyCanvasTransform();
+      }else if(tool==='select'&&selParticles.length){
+        scaleSelection(e.deltaY<0?1.07:.93);
+      }
+    },{passive:false});
+
+    fitCanvasInView();
+    updateCanvasBadge();
+  };
+
+  function getCP(e){
+    // Convert screen coords to logical canvas coords
+    const wrap=document.getElementById('canvas-wrap');
+    const rect=wrap.getBoundingClientRect();
+    const sx=e.clientX-rect.left,sy=e.clientY-rect.top;
+    return screenToCanvas(sx,sy);
+  }
+  function getWrapXY(e){
+    const wrap=document.getElementById('canvas-wrap');
+    const rect=wrap.getBoundingClientRect();
+    return{x:e.clientX-rect.left,y:e.clientY-rect.top};
+  }
+
+  function onDown(e){
+    e.preventDefault&&e.preventDefault();
+    const wrap=document.getElementById('canvas-wrap');
+    // Panning: space held
+    if(spaceHeld){
+      isPanning=true;
+      const wxy=getWrapXY(e);
+      panStartX=wxy.x;panStartY=wxy.y;
+      panStartPX=canvasPanX;panStartPY=canvasPanY;
+      wrap.classList.add('panning');
+      return;
+    }
+    const pos=getCP(e);mCX=pos.x;mCY=pos.y;
+    if(e.button===2){explodeAt(pos.x,pos.y);return;}
+    isMouseDown=true;
+    if(e.button===0&&tool==='interact')triggerColorBurst(pos.x,pos.y);
+    if(tool==='brush'&&activeLayerMode==='draw')addBrushParticles(p,pos.x,pos.y);
+    else if(tool==='eraser')eraseAt(pos.x,pos.y);
+    else if(tool==='blend')blendBrush(p,pos.x,pos.y);
+    else if(tool==='select'){selBox={active:true,sx:pos.x,sy:pos.y,ex:pos.x,ey:pos.y};getActiveLayer().particles.forEach(pp=>pp.selected=false);}
+    else if(tool==='eyedrop')pickColor(p,pos.x,pos.y);
+    selDrag.active=false;
+    if(tool==='select'){const b=getSelBounds();if(b&&pos.x>=b.minX-10&&pos.x<=b.maxX+10&&pos.y>=b.minY-10&&pos.y<=b.maxY+10)selDrag={active:true,ox:pos.x,oy:pos.y};}
+  }
+  function onMove(e){
+    const wrap=document.getElementById('canvas-wrap');
+    if(isPanning){
+      const wxy=getWrapXY(e);
+      canvasPanX=panStartPX+(wxy.x-panStartX);
+      canvasPanY=panStartPY+(wxy.y-panStartY);
+      applyCanvasTransform();
+      return;
+    }
+    const pos=getCP(e);mCX=pos.x;mCY=pos.y;
+    // Update status bar XY
+    document.getElementById('stat-xy').textContent=`x:${Math.round(pos.x)} y:${Math.round(pos.y)}`;
+    if(!isMouseDown)return;
+    if(tool==='brush'&&activeLayerMode==='draw')addBrushParticles(p,pos.x,pos.y);
+    else if(tool==='eraser')eraseAt(pos.x,pos.y);
+    else if(tool==='blend')blendBrush(p,pos.x,pos.y);
+    else if(tool==='select'&&selBox.active){selBox.ex=pos.x;selBox.ey=pos.y;updateSelOverlay();}
+    else if(tool==='eyedrop')pickColor(p,pos.x,pos.y);
+    if(tool==='select'&&selDrag.active){
+      const dx=pos.x-selDrag.ox,dy=pos.y-selDrag.oy;
+      getActiveLayer().particles.filter(pp=>pp.selected).forEach(pp=>{pp.tx+=dx;pp.ty+=dy;pp.ox=pp.tx;pp.oy=pp.ty;pp.relX=pp.tx;pp.relY=pp.ty;});
+      selDrag.ox=pos.x;selDrag.oy=pos.y;
+    }
+  }
+  function onUp(e){
+    const wrap=document.getElementById('canvas-wrap');
+    if(isPanning){isPanning=false;wrap.classList.remove('panning');wrap.style.cursor=spaceHeld?'grab':'default';return;}
+    if(e.button===2)return;
+    isMouseDown=false;
+    if(tool==='select'&&selBox.active){
+      const x1=Math.min(selBox.sx,selBox.ex),x2=Math.max(selBox.sx,selBox.ex);
+      const y1=Math.min(selBox.sy,selBox.ey),y2=Math.max(selBox.sy,selBox.ey);
+      getActiveLayer().particles.forEach(pp=>{pp.selected=(pp.tx>=x1&&pp.tx<=x2&&pp.ty>=y1&&pp.ty<=y2);});
+      selParticles=getActiveLayer().particles.filter(pp=>pp.selected);
+      selBox.active=false;updateSelOverlay();
+    }
+    if(activeLayerMode==='draw'&&(tool==='brush'||tool==='eraser'||tool==='blend'))pushHistory();
+    selDrag.active=false;
+  }
+
+  p.draw=function(){
+    fpsFrames++;const now=performance.now();
+    if(now-fpsLastTime>1000){fpsVal=fpsFrames;fpsFrames=0;fpsLastTime=now;document.getElementById('stat-fps').textContent=fpsVal;}
+
+    if(micOn&&globalModules.audio)updateAudio();
+
+    // Background
+    p.background(6,6,8);
+    fr++;
+
+    const fxSel=document.getElementById('fxsel').value;
+    const fxAmt=parseInt(document.getElementById('fxamt').value)/100;
+    const fxColRGB=h2rgb(document.getElementById('fxcol').value);
+    const anim=document.getElementById('tanim').value;
+    const pullR=90,canDrag=tool==='interact';
+    const audioMode=document.getElementById('audio-mode').value;
+    const audioSens=parseInt(document.getElementById('audio-amp').value);
+    const band=getAudioBandValue();
+    const dampingVal=parseInt(document.getElementById('damping').value)/100;
+    const springK=parseInt(document.getElementById('spring-k').value)/100;
+    const globalAlpha=parseInt(document.getElementById('global-alpha').value);
+
+    // Waveform DJ overlay (improved: show both bars + waveform line)
+    if(micOn&&globalModules.audio&&audioMode==='waveform'&&analyser){
+      const W=p.width,H=p.height;
+      const barCount=Math.min(audioData.length,256);
+      const barW=W/barCount;
+      p.push();p.noStroke();
+      for(let i=0;i<barCount;i++){
+        const logIdx=Math.floor(Math.pow(i/barCount,1.5)*audioData.length);
+        const v=audioData[Math.min(logIdx,audioData.length-1)]/255;
+        const barH=v*H*.45*audioSens/18;
+        const hue=i/barCount*280+fr*.5;
+        const rgb2=hsl2rgb(hue/360,.9,.3+v*.3);
+        // Mirror bars (top+bottom)
+        p.fill(Math.round(rgb2[0]),Math.round(rgb2[1]),Math.round(rgb2[2]),Math.round(140*v));
+        p.rect(i*barW,H/2-barH,Math.max(1,barW-.5),barH);
+        p.fill(Math.round(rgb2[0]),Math.round(rgb2[1]),Math.round(rgb2[2]),Math.round(80*v));
+        p.rect(i*barW,H/2,Math.max(1,barW-.5),barH);
+      }
+      // Waveform line overlay
+      p.noFill();p.stroke(100,220,255,180);p.strokeWeight(1.5);
+      p.beginShape();
+      const wLen=Math.min(waveformData.length,W);
+      const step2=Math.ceil(wLen/W);
+      for(let i=0;i<W;i++){
+        const wi=Math.floor(i*step2);
+        const v=(waveformData[Math.min(wi,wLen-1)]/255-.5)*2;
+        p.vertex(i,H/2+v*H*.25*audioSens/18);
+      }
+      p.endShape();
+      p.pop();
+    }
+
+    // Ripple events
+    if(rippleEvents.length){
+      rippleEvents=rippleEvents.filter(ev=>{
+        ev.t++;const prog=ev.t/ev.maxT;if(prog>=1)return false;
+        const r=prog*Math.max(p.width,p.height)*.7;
+        const a=(1-prog)*ev.strength*180;
+        p.push();p.noFill();p.stroke(59,130,246,a);p.strokeWeight(2*(1-prog));p.ellipse(ev.x,ev.y,r*2,r*2);p.pop();
+        return true;
+      });
+    }
+
+    // Burst events
+    burstEvents=burstEvents.filter(ev=>{
+      ev.t++;if(ev.t>ev.maxT)return false;
+      const prog=ev.t/ev.maxT;const r=prog*150;const a=(1-prog)*200;
+      p.push();p.noFill();p.stroke(ev.col[0],ev.col[1],ev.col[2],a);p.strokeWeight(3*(1-prog)+.5);p.ellipse(ev.x,ev.y,r*2,r*2);p.pop();
+      return true;
+    });
+
+    // RENDER LAYERS
+    layers.forEach((L)=>{
+      if(!L.visible)return;
+      const ctx=p.drawingContext;
+      ctx.save();ctx.globalAlpha=L.opacity;ctx.globalCompositeOperation=L.blend;
+      if(fxSel==='blur')ctx.filter=`blur(${Math.round(fxAmt*6)}px)`;else ctx.filter='none';
+
+      const plist=L.particles;
+      const isAudioActive=micOn&&globalModules.audio;
+      for(let idx=0;idx<plist.length;idx++){
+        const s=plist[idx];
+        const dx=mCX-s.x,dy=mCY-s.y,dist=Math.sqrt(dx*dx+dy*dy);
+        const pulling=canDrag&&isMouseDown&&dist<pullR;
+
+        // Physics
+        if(pulling){
+          const str=Math.pow(1-dist/pullR,1.5)*.24;
+          s.vx+=dx*str;s.vy+=dy*str;
+          s.vx*=.78;s.vy*=.78;
+          s.x+=s.vx;s.y+=s.vy;
+          s.tx=lp(s.tx,s.x+s.vx*2,.1);s.ty=lp(s.ty,s.y+s.vy*2,.1);
+        }else{
+          const kx=s.ox-s.tx,ky=s.oy-s.ty;
+          s.vx+=kx*springK;s.vy+=ky*springK;
+          s.vx*=dampingVal;s.vy*=dampingVal;
+          s.tx+=s.vx;s.ty+=s.vy;
+          if(Math.random()<.002){s.vx+=(Math.random()-.5)*1.5;s.vy+=(Math.random()-.5)*1.5;}
+          s.x=lp(s.x,s.tx,s.speed+Math.abs(s.vx+s.vy)*.01);
+          s.y=lp(s.y,s.ty,s.speed+Math.abs(s.vx+s.vy)*.01);
+        }
+        s.size=lp(s.size,s.tsize,s.speed);
+        s.alpha=lp(s.alpha,Math.min(s.talpha,globalAlpha),s.speed*.65);
+
+        // Animation
+        const t=fr*.016+s.phaseOff;
+        let wx=0,wy=0,ws=1;
+        if(!pulling){
+          if(anim==='breathe'){wx=Math.sin(t)*.8;wy=Math.cos(t*.75)*.7;ws=1+Math.sin(t*1.1)*.07;}
+          else if(anim==='wave'){wy=Math.sin(fr*.02+s.relX*.012)*2.2;wx=Math.cos(fr*.014+s.relY*.01)*1.0;}
+          else if(anim==='pulse'){ws=1+Math.sin(fr*.038+s.phaseOff*2)*.18;}
+          else if(anim==='spring'){const snap=easeOutElastic(Math.min(1,(fr*.016+s.phaseOff)%1));wx=Math.sin(t+snap)*.6;wy=Math.cos(t*.9+snap)*.5;}
+          else{wx=Math.sin(fr*.009+s.phaseOff)*1.2+Math.sin(fr*.017+s.phaseOff*1.7)*.5;wy=Math.cos(fr*.011+s.phaseOff*1.3)*1.0+Math.cos(fr*.022+s.phaseOff*.8)*.4;ws=1+Math.sin(fr*.02+s.phaseOff)*.05;}
+        }else ws=1.35;
+
+        // Audio modulation (all bands respond correctly)
+        if(isAudioActive){
+          const thresh=parseInt(document.getElementById('audio-thresh').value)/100;
+          const rawBand=band;
+          const gated=rawBand>thresh?Math.pow((rawBand-thresh)/(1-thresh+.001),1.4)*audioSens:0;
+          if(audioMode==='explode'){const f=gated*2.5;const angle=s.phaseOff*2+fr*.01;wx+=Math.cos(angle)*f;wy+=Math.sin(angle)*f;}
+          else if(audioMode==='ripple'){const cx2=logicalW/2,cy2=logicalH/2;const d2=Math.sqrt((s.ox-cx2)**2+(s.oy-cy2)**2);const phase=d2*.018-fr*.06;const rippleAmt=Math.sin(phase)*gated*4;const nx=(s.ox-cx2)/(d2+.001),ny=(s.oy-cy2)/(d2+.001);wx+=nx*rippleAmt;wy+=ny*rippleAmt;}
+          else if(audioMode==='waveform'){const binIdx=Math.floor((s.relX/logicalW)*audioData.length);const binVal=audioData[Math.min(binIdx,audioData.length-1)]/255;wy+=(binVal*gated*8-gated*4);ws=1+binVal*gated*.25;}
+          else if(audioMode==='radial'){const cx2=logicalW/2,cy2=logicalH/2;const d2x=s.ox-cx2,d2y=s.oy-cy2,d2=Math.max(1,Math.sqrt(d2x*d2x+d2y*d2y));wx+=(d2x/d2)*gated*5;wy+=(d2y/d2)*gated*5;}
+          else if(audioMode==='size'){ws+=gated*.35;}
+          else if(audioMode==='orbit'){const angle2=fr*.025+s.phaseOff+gated*.3;const r3=gated*18;wx+=Math.cos(angle2)*r3;wy+=Math.sin(angle2)*r3;}
+          if(audioThresholdHit){const kickF=rawBand*12;s.vx+=(Math.random()-.5)*kickF;s.vy+=(Math.random()-.5)*kickF;}
+        }
+
+        const px=s.x+wx,py=s.y+wy,sz=s.size*ws,sw2=Math.max(.8,sz*.13);
+        let [cr,cg,cb]=getPC(s.relX,s.relY,idx,plist.length,s);
+        const a2=Math.min(255,s.alpha);
+        if(s.selected){cr=Math.min(255,cr+60);cg=Math.min(255,cg+60);}
+
+        if(isAudioActive&&document.getElementById('audio-mode').value==='color'&&micOn){
+          const rawBand=band,thresh=parseInt(document.getElementById('audio-thresh').value)/100;
+          const gated=rawBand>thresh?(rawBand-thresh)/(1-thresh+.001)*audioSens*.3:0;
+          if(gated>.01){let [h2,sat,lig]=rgb2hsl(cr,cg,cb);h2=(h2+gated*.4*Math.sin(fr*.03+s.phaseOff))%1;const nc=hsl2rgb(h2,Math.min(1,sat+gated*.2),lig);cr=Math.round(nc[0]);cg=Math.round(nc[1]);cb=Math.round(nc[2]);}
+        }
+
+        const[fxr,fxg,fxb]=fxColRGB;
+        if(fxSel==='glow'){ctx.save();ctx.shadowColor=`rgba(${fxr},${fxg},${fxb},${.55+fxAmt*.4})`;ctx.shadowBlur=sz*(1.6+fxAmt*4);drawShape(p,s.type,px,py,sz,sw2,cr,cg,cb,a2);ctx.restore();}
+        else if(fxSel==='shadow'){const sd=Math.round(fxAmt*18);ctx.save();ctx.shadowColor=`rgba(${fxr},${fxg},${fxb},0.55)`;ctx.shadowOffsetX=sd;ctx.shadowOffsetY=sd;ctx.shadowBlur=0;drawShape(p,s.type,px,py,sz,sw2,cr,cg,cb,a2);ctx.restore();}
+        else if(fxSel==='outline'){p.push();p.translate(px,py);p.stroke(fxr,fxg,fxb,a2*.8);p.strokeWeight(sz*.1+fxAmt*2.5);p.noFill();p.ellipse(0,0,sz+fxAmt*6,sz+fxAmt*6);p.pop();drawShape(p,s.type,px,py,sz,sw2,cr,cg,cb,a2);}
+        else if(fxSel==='chromatic'){const offset=Math.round(fxAmt*8);drawShape(p,s.type,px-offset,py,sz,sw2,255,cr>100?cr:100,cb,Math.round(a2*.55));drawShape(p,s.type,px+offset,py,sz,sw2,cr,cg,255,Math.round(a2*.55));drawShape(p,s.type,px,py,sz,sw2,cr,cg,cb,a2);}
+        else drawShape(p,s.type,px,py,sz,sw2,cr,cg,cb,a2);
+      }
+      ctx.filter='none';ctx.restore();
+    });
+
+    // Tool cursors
+    if(tool==='eraser'){const er=parseInt(document.getElementById('erasersz').value);p.push();p.noFill();p.stroke(200,80,80,180);p.strokeWeight(1);p.ellipse(mCX,mCY,er*2,er*2);p.pop();}
+    if(canDrag&&isMouseDown){p.push();p.noFill();p.stroke(180,180,255,60);p.strokeWeight(.8);p.ellipse(mCX,mCY,pullR*2,pullR*2);p.pop();}
+    if(tool==='blend'){const br=parseInt(document.getElementById('brsz').value);p.push();p.noFill();p.stroke(100,200,255,100);p.strokeWeight(.8);p.ellipse(mCX,mCY,br*2,br*2);p.pop();}
+
+    // Selection bounds
+    const sp2=getActiveLayer().particles.filter(q=>q.selected);
+    if(sp2.length){const b=getSelBounds();if(b){p.push();p.noFill();p.stroke(59,130,246,200);p.strokeWeight(1);p.drawingContext.setLineDash([5,4]);p.rect(b.minX-8,b.minY-8,b.maxX-b.minX+16,b.maxY-b.minY+16,4);p.drawingContext.setLineDash([]);p.pop();}}
+  };
+
+  p.windowResized=function(){
+    // Don't auto-resize logical canvas; just re-fit view
+    fitCanvasInView();
+  };
+});
+
+// ══════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════
+window.addEventListener('load',()=>{
+  setFmt('png');setSaveBg('dark');setTool('brush');
+  toggleLayerMode('text');
+  // Show all sections initially
+  document.getElementById('sec-text').style.display='';
+  document.getElementById('sec-brush').style.display='none';
+  document.getElementById('sec-image').style.display='none';
+  updateCanvasBadge();
+  // Init GIF rows display
+  document.getElementById('gif-rows').style.display='none';
+  document.getElementById('fmt-gif').addEventListener('click',()=>{document.getElementById('gif-rows').style.display='';});
+  document.getElementById('fmt-png').addEventListener('click',()=>{document.getElementById('gif-rows').style.display='none';});
+  document.getElementById('fmt-svg').addEventListener('click',()=>{document.getElementById('gif-rows').style.display='none';});
+});
+</script>
+</body>
+</html>
